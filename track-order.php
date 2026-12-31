@@ -45,7 +45,7 @@ if ($code !== '') {
     <link rel="stylesheet" href="assets/css/lang.css?v=<?= filemtime(__DIR__ . '/assets/css/lang.css') ?>">
 </head>
 <body class="tracking-page-body">
-<div id="google_translate_element" hidden></div><header class="tracking-header"><a translate="no" class="brand" href="index.php"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>RASTREAMENTO DE PEDIDO</small></span></a><div class="header-right"><div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue"><button type="button" data-lang="pt" aria-label="Português">PT</button><button type="button" data-lang="en" aria-label="English">EN</button><button type="button" data-lang="fr" aria-label="Français">FR</button></div><a href="index.php#produtos">Voltar à loja</a></div></header>
+<div id="google_translate_element" hidden></div><header class="tracking-header"><a translate="no" class="brand" href="index.php"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>RASTREAMENTO DE PEDIDO</small></span></a><div class="header-right"><a href="index.php#produtos">Voltar à loja</a></div></header>
 <main class="tracking-main">
     <?php if (!$order): ?>
         <section class="tracking-lookup"><p class="eyebrow">ÁREA DO CLIENTE</p><h1>Acompanhe o seu pedido</h1><p>Digite o código de rastreio que recebeu ao finalizar a compra.</p><?php if ($error !== ''): ?><div class="tracking-error" role="alert"><?= h($error) ?></div><?php endif; ?><form method="get" action="track-order.php"><label for="tracking-code-input">Código de rastreio</label><div class="tracking-lookup-row"><input id="tracking-code-input" name="code" type="text" minlength="32" maxlength="32" pattern="[a-fA-F0-9]{32}" autocomplete="off" placeholder="32 caracteres" required><button class="button button-primary" type="submit">Consultar pedido <span>→</span></button></div></form><small>O código é exclusivo do seu pedido. Guarde-o para consultar novamente.</small></section>
@@ -60,6 +60,7 @@ if ($code !== '') {
     <?php endif; ?>
 </main>
 <script src="assets/js/track-order.js?v=1" defer></script>
+<div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue / Lokota"><button type="button" class="lang-toggle" aria-label="Idioma / Language" aria-expanded="false"><svg class="lang-globe" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.5 8.5h15M4.5 15.5h15"/><ellipse class="lang-meridian" cx="12" cy="12" rx="4.2" ry="9"/></svg></button><div class="lang-list"><button type="button" data-lang="pt" title="Português" aria-label="Português">PT</button><button type="button" data-lang="en" title="English" aria-label="English">EN</button><button type="button" data-lang="fr" title="Français" aria-label="Français">FR</button><button type="button" data-lang="ln" title="Lingála" aria-label="Lingála">LN</button></div></div>
 <script src="assets/js/translate.js?v=<?= filemtime(__DIR__ . '/assets/js/translate.js') ?>" defer></script>
 </body>
 </html>

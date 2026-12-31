@@ -43,7 +43,7 @@ $categories = [
     <div class="container header-inner">
         <a translate="no" class="brand" href="#inicio" aria-label="GÁS FACIL — início"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>ENERGIA QUE CUIDA</small></span></a>
         <nav class="main-nav" aria-label="Navegação principal"><a href="#produtos">Produtos</a><a href="#vantagens">Por que GÁS FACIL?</a><a href="#como-funciona">Como pedir</a><a href="track-order.php">Rastrear pedido</a></nav>
-        <div class="header-actions"><div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue"><button type="button" data-lang="pt" aria-label="Português">PT</button><button type="button" data-lang="en" aria-label="English">EN</button><button type="button" data-lang="fr" aria-label="Français">FR</button></div><a class="phone-link" href="#como-funciona"><span>☎</span> Atendimento rápido</a><button class="cart-button" id="open-cart" type="button" aria-label="Abrir carrinho"><span class="cart-icon">▱</span><span class="cart-label">Meu pedido</span><span class="cart-count" id="cart-count">0</span></button><button class="menu-toggle" id="menu-toggle" aria-label="Abrir menu" type="button">☰</button></div>
+        <div class="header-actions"><a class="phone-link" href="#como-funciona"><span>☎</span> Atendimento rápido</a><button class="cart-button" id="open-cart" type="button" aria-label="Abrir carrinho"><span class="cart-icon">▱</span><span class="cart-label">Meu pedido</span><span class="cart-count" id="cart-count">0</span></button><button class="menu-toggle" id="menu-toggle" aria-label="Abrir menu" type="button">☰</button></div>
     </div>
 </header>
 <main>
@@ -69,6 +69,7 @@ $categories = [
 <div class="checkout-action-bar" id="checkout-action-bar" hidden><div class="checkout-action-inner"><div><span>Total do pedido</span><strong id="sticky-checkout-total">Kz 0,00</strong><small>Frete a combinar · a equipe confirmará a venda</small></div><button class="button button-primary" id="sticky-checkout-submit" type="submit" form="checkout-form">Enviar pedido <span>→</span></button></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="assets/js/app.js?v=checkout-page-1" defer></script>
+<div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue / Lokota"><button type="button" class="lang-toggle" aria-label="Idioma / Language" aria-expanded="false"><svg class="lang-globe" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.5 8.5h15M4.5 15.5h15"/><ellipse class="lang-meridian" cx="12" cy="12" rx="4.2" ry="9"/></svg></button><div class="lang-list"><button type="button" data-lang="pt" title="Português" aria-label="Português">PT</button><button type="button" data-lang="en" title="English" aria-label="English">EN</button><button type="button" data-lang="fr" title="Français" aria-label="Français">FR</button><button type="button" data-lang="ln" title="Lingála" aria-label="Lingála">LN</button></div></div>
 <script src="assets/js/translate.js?v=<?= filemtime(__DIR__ . '/assets/js/translate.js') ?>" defer></script>
 </body>
 </html>
