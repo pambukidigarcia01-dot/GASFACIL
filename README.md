@@ -11,7 +11,7 @@ Loja virtual em PHP e MySQL, preparada para rodar localmente no XAMPP. O catálo
 
 1. Mantenha o projeto em `C:\xampp\htdocs\GASDECOZINHA`.
 2. Inicie **Apache** e **MySQL** no painel do XAMPP.
-3. Abra `http://localhost/phpmyadmin`, selecione **Importar** e importe `database/schema.sql`. Isso cria o banco `chama_gas`, as tabelas e os quatro produtos com os preços iniciais.
+3. Abra `http://localhost/phpmyadmin`, selecione **Importar** e importe `database/schema.sql`. Isso cria o banco `chama_gas`, as tabelas e os cinco produtos com os preços iniciais.
 4. Para bancos que já existiam, importe novamente o mesmo arquivo: ele atualiza o meio de pagamento, cria as tabelas de clientes, cupons, estoque e frota, adiciona o nível mínimo de aprovisionamento, desativa produtos de demonstração e adiciona as novas cores, preservando pedidos anteriores. Os saldos começam em zero; registre as quantidades reais no painel antes de confirmar vendas.
 5. Confira a conexão em `config/database.php` caso seu MySQL use outro usuário ou senha. O padrão XAMPP é `127.0.0.1`, banco `chama_gas`, usuário `root` e senha vazia.
 6. Abra `http://localhost/GASDECOZINHA/` para a loja.

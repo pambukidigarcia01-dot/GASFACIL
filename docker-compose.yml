@@ -314,6 +314,10 @@ configs:
       SELECT 'Botijão Verde', 'Botijão de gás verde para sua casa.', '13 kg', 2000.00, 'Verde', 4
       WHERE NOT EXISTS (SELECT 1 FROM products WHERE name = 'Botijão Verde');
 
+      INSERT INTO products (name, description, weight, price, badge, sort_order)
+      SELECT 'Botijão Cinzento', 'Botijão de gás cinzento para sua casa.', '13 kg', 3500.00, 'Cinzento', 5
+      WHERE NOT EXISTS (SELECT 1 FROM products WHERE name = 'Botijão Cinzento');
+
       INSERT IGNORE INTO product_inventory (product_id, quantity, reorder_level)
       SELECT id, 0, 5 FROM products;
 

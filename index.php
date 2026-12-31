@@ -14,7 +14,7 @@ try {
 }
 
 $categories = [
-    ['icon' => '🔥', 'name' => 'Quatro cores', 'text' => 'Azul, amarelo, laranja e verde'],
+    ['icon' => '🔥', 'name' => 'Cinco cores', 'text' => 'Azul, amarelo, laranja, verde e cinzento'],
     ['icon' => '🧰', 'name' => 'Acessórios', 'text' => 'Tudo para uma instalação segura'],
     ['icon' => '🚚', 'name' => 'Entrega rápida', 'text' => 'Receba no conforto da sua casa'],
 ];

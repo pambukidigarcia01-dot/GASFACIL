@@ -27,8 +27,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         try {
             if ($action === 'save_prices') {
                 $prices = $_POST['prices'] ?? [];
-                if (!is_array($prices) || count($prices) !== 4) {
-                    throw new DomainException('Confira os quatro preços antes de salvar.');
+                $activeProducts = (int)$pdo->query('SELECT COUNT(*) FROM products WHERE active = 1')->fetchColumn();
+                if (!is_array($prices) || $activeProducts < 1 || count($prices) !== $activeProducts) {
+                    throw new DomainException('Confira os preços de todos os produtos antes de salvar.');
                 }
                 $validatedPrices = [];
                 foreach ($prices as $id => $value) {
