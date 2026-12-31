@@ -1,4 +1,4 @@
-/* Indicador global "Carregando dados…" (pílula + barra no topo).
+/* Indicador global "Em Processamento..." (pílula + barra no topo).
    Uso: AdminLoading.start() / AdminLoading.stop(); AdminLoading.quiet(true|false) mostra só a barra. */
 (() => {
     'use strict';
@@ -17,7 +17,7 @@
     spinner.className = 'admin-loading-spinner';
     spinner.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
-    label.textContent = 'Carregando dados…';
+    label.textContent = 'Em Processamento...';
     pill.append(spinner, label);
 
     const bar = document.createElement('div');
