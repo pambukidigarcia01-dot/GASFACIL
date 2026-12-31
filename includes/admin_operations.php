@@ -134,3 +134,25 @@ function recordCreditPayment(PDO $pdo, int $orderId, float $amount, string $note
         throw $exception;
     }
 }
+
+function routeIsAssignable(PDO $pdo, int $routeId): bool
+{
+    $query = $pdo->prepare("SELECT id FROM delivery_routes WHERE id = ? AND status <> 'completed'");
+    $query->execute([$routeId]);
+    return (bool)$query->fetch();
+}
+
+function assignOrderToRoute(PDO $pdo, int $orderId, int $routeId): string
+{
+    if ($routeId === 0) {
+        $pdo->prepare('DELETE FROM delivery_route_orders WHERE order_id = ?')->execute([$orderId]);
+        return 'Pedido removido das rotas.';
+    }
+    $check = $pdo->prepare("SELECT id FROM orders WHERE id = ? AND status <> 'cancelled'");
+    $check->execute([$orderId]);
+    if (!$check->fetch() || !routeIsAssignable($pdo, $routeId)) {
+        throw new DomainException('Pedido cancelado ou rota indisponível.');
+    }
+    $pdo->prepare('INSERT INTO delivery_route_orders (route_id, order_id, stop_order) VALUES (?, ?, (SELECT COALESCE(MAX(stop_order), 0) + 1 FROM (SELECT stop_order FROM delivery_route_orders WHERE route_id = ?) AS route_stops)) ON DUPLICATE KEY UPDATE route_id = VALUES(route_id)')->execute([$routeId, $orderId, $routeId]);
+    return 'Pedido atribuído à rota.';
+}

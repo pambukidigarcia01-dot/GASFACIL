@@ -51,37 +51,64 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $pdo->commit();
                 $notice = 'Preços atualizados com sucesso.';
-            } elseif ($action === 'update_status') {
+            } elseif ($action === 'save_order') {
                 $orderId = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
                 $status = $_POST['status'] ?? '';
-                if (!$orderId || !in_array($status, $validStatuses, true)) {
-                    throw new DomainException('Pedido ou estado inválido.');
+                $routeId = filter_var($_POST['route_id'] ?? null, FILTER_VALIDATE_INT);
+                if (!$orderId || !in_array($status, $validStatuses, true) || $routeId === false || $routeId < 0) {
+                    throw new DomainException('Pedido, estado ou rota inválido.');
                 }
-                $notice = changeOrderStatus($pdo, $orderId, $status);
-            } elseif ($action === 'adjust_stock') {
+                $currentQuery = $pdo->prepare('SELECT o.status, COALESCE(ro.route_id, 0) AS route_id FROM orders o LEFT JOIN delivery_route_orders ro ON ro.order_id = o.id WHERE o.id = ?');
+                $currentQuery->execute([$orderId]);
+                $current = $currentQuery->fetch();
+                if (!$current) {
+                    throw new DomainException('Pedido não encontrado.');
+                }
+                $statusChanged = $status !== $current['status'];
+                $routeChanged = $routeId !== (int)$current['route_id'];
+                if ($routeChanged && $routeId > 0) {
+                    if ($status === 'cancelled') {
+                        throw new DomainException('Um pedido cancelado não pode ser atribuído a uma rota.');
+                    }
+                    if (!routeIsAssignable($pdo, $routeId)) {
+                        throw new DomainException('Rota indisponível.');
+                    }
+                }
+                $messages = [];
+                if ($statusChanged) {
+                    $messages[] = changeOrderStatus($pdo, $orderId, $status);
+                }
+                if ($routeChanged) {
+                    $messages[] = assignOrderToRoute($pdo, $orderId, $routeId);
+                }
+                $notice = $messages ? implode(' ', $messages) : 'Nenhuma alteração para salvar.';
+            } elseif ($action === 'save_stock') {
                 $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT);
-                $change = filter_var($_POST['quantity_change'] ?? null, FILTER_VALIDATE_INT);
+                $reorderLevel = filter_var($_POST['reorder_level'] ?? null, FILTER_VALIDATE_INT);
+                $changeInput = trim((string)($_POST['quantity_change'] ?? ''));
+                $change = $changeInput === '' ? 0 : filter_var($changeInput, FILTER_VALIDATE_INT);
                 if (!$productId || $change === false) {
                     throw new DomainException('Produto ou quantidade inválida.');
                 }
-                adjustProductStock($pdo, $productId, $change, trim((string)($_POST['stock_note'] ?? '')));
-                $notice = 'Estoque atualizado e movimentação registrada.';
-            } elseif ($action === 'update_reorder_level') {
-                $productId = filter_var($_POST['product_id'] ?? null, FILTER_VALIDATE_INT);
-                $reorderLevel = filter_var($_POST['reorder_level'] ?? null, FILTER_VALIDATE_INT);
-                if (!$productId || $reorderLevel === false || $reorderLevel < 0 || $reorderLevel > 1000000) {
+                if ($reorderLevel === false || $reorderLevel < 0 || $reorderLevel > 1000000) {
                     throw new DomainException('Informe um nível mínimo entre 0 e 1.000.000.');
                 }
-                $updateLevel = $pdo->prepare('UPDATE product_inventory SET reorder_level = ? WHERE product_id = ?');
-                $updateLevel->execute([$reorderLevel, $productId]);
-                if ($updateLevel->rowCount() === 0) {
-                    $checkInventory = $pdo->prepare('SELECT product_id FROM product_inventory WHERE product_id = ?');
-                    $checkInventory->execute([$productId]);
-                    if (!$checkInventory->fetch()) {
-                        throw new DomainException('Registro de estoque não encontrado.');
-                    }
+                $levelQuery = $pdo->prepare('SELECT reorder_level FROM product_inventory WHERE product_id = ?');
+                $levelQuery->execute([$productId]);
+                $currentLevel = $levelQuery->fetchColumn();
+                if ($currentLevel === false) {
+                    throw new DomainException('Registro de estoque não encontrado.');
                 }
-                $notice = 'Nível mínimo de reposição atualizado.';
+                $messages = [];
+                if ($change !== 0) {
+                    adjustProductStock($pdo, $productId, $change, trim((string)($_POST['stock_note'] ?? '')));
+                    $messages[] = 'Estoque atualizado e movimentação registrada.';
+                }
+                if ($reorderLevel !== (int)$currentLevel) {
+                    $pdo->prepare('UPDATE product_inventory SET reorder_level = ? WHERE product_id = ?')->execute([$reorderLevel, $productId]);
+                    $messages[] = 'Nível mínimo de reposição atualizado.';
+                }
+                $notice = $messages ? implode(' ', $messages) : 'Nenhuma alteração para salvar.';
             } elseif ($action === 'record_credit_payment') {
                 $orderId = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
                 $amount = filter_var($_POST['amount'] ?? null, FILTER_VALIDATE_FLOAT);
@@ -148,26 +175,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     throw new DomainException('Selecione um veículo ativo.');
                 }
                 $notice = 'Rota criada.';
-            } elseif ($action === 'assign_route') {
-                $orderId = filter_var($_POST['order_id'] ?? null, FILTER_VALIDATE_INT);
-                $routeId = filter_var($_POST['route_id'] ?? null, FILTER_VALIDATE_INT);
-                if (!$orderId || $routeId === false) {
-                    throw new DomainException('Pedido ou rota inválida.');
-                }
-                if ($routeId === 0) {
-                    $pdo->prepare('DELETE FROM delivery_route_orders WHERE order_id = ?')->execute([$orderId]);
-                    $notice = 'Pedido removido das rotas.';
-                } else {
-                    $check = $pdo->prepare("SELECT id FROM orders WHERE id = ? AND status <> 'cancelled'");
-                    $check->execute([$orderId]);
-                    $routeCheck = $pdo->prepare("SELECT id FROM delivery_routes WHERE id = ? AND status <> 'completed'");
-                    $routeCheck->execute([$routeId]);
-                    if (!$check->fetch() || !$routeCheck->fetch()) {
-                        throw new DomainException('Pedido cancelado ou rota indisponível.');
-                    }
-                    $pdo->prepare('INSERT INTO delivery_route_orders (route_id, order_id, stop_order) VALUES (?, ?, (SELECT COALESCE(MAX(stop_order), 0) + 1 FROM (SELECT stop_order FROM delivery_route_orders WHERE route_id = ?) AS route_stops)) ON DUPLICATE KEY UPDATE route_id = VALUES(route_id)')->execute([$routeId, $orderId, $routeId]);
-                    $notice = 'Pedido atribuído à rota.';
-                }
             } elseif ($action === 'update_route_status') {
                 $routeId = filter_var($_POST['route_id'] ?? null, FILTER_VALIDATE_INT);
                 $routeStatus = $_POST['route_status'] ?? '';
@@ -225,6 +232,7 @@ $stockReasonLabels = ['restock' => 'Reposição', 'adjustment' => 'Ajuste', 'sal
     <link rel="stylesheet" href="../assets/css/admin-procurement.css">
     <link rel="stylesheet" href="../assets/css/admin-notifications.css">
     <link rel="stylesheet" href="../assets/css/admin-organized.css">
+    <link rel="stylesheet" href="../assets/css/admin-unified-forms.css">
 </head>
 <body class="dashboard-page">
 <header class="admin-header"><div class="admin-header-inner"><a class="admin-brand" href="../index.php"><span class="gas-logo" aria-hidden="true"><i></i></span><span class="admin-brand-name">GÁS <strong>FACIL</strong></span></a><div class="admin-header-actions"><span>Painel administrativo</span><span class="admin-live-update" id="admin-live-update">Atualização automática ativa</span><a class="admin-notification" id="admin-notification" href="#pedidos" data-count="<?= (int)$stats['new_orders'] ?>" <?= (int)$stats['new_orders'] === 0 ? 'hidden' : '' ?> aria-live="polite">Pedidos por confirmar: <strong id="admin-notification-count"><?= (int)$stats['new_orders'] ?></strong></a><a class="logout-link" href="logout.php">Sair</a></div></div></header>
@@ -233,7 +241,7 @@ $stockReasonLabels = ['restock' => 'Reposição', 'adjustment' => 'Ajuste', 'sal
     <?php if ($notice !== ''): ?><div class="admin-alert <?= $noticeType === 'error' ? 'is-error' : '' ?>" role="status"><?= h($notice) ?></div><?php endif; ?>
     <section class="stats-grid" aria-label="Resumo da loja"><article class="stat-card" data-admin-stat="total_orders"><span>Pedidos recebidos</span><strong><?= (int)$stats['total_orders'] ?></strong></article><article class="stat-card" data-admin-stat="new_orders"><span>Aguardando confirmação</span><strong><?= (int)$stats['new_orders'] ?></strong></article><article class="stat-card" data-admin-stat="realized_sales"><span>Vendas realizadas</span><strong><?= (int)$stats['realized_sales'] ?></strong></article><article class="stat-card" data-admin-stat="sales_total"><span>Total vendido</span><strong><?= money((float)$stats['sales_total']) ?></strong></article><article class="stat-card" data-admin-stat="credit_outstanding"><span>Crédito em aberto</span><strong><?= money((float)$stats['credit_outstanding']) ?></strong></article><article class="stat-card <?= $stats['low_stock'] > 0 ? 'stat-warning' : '' ?>" data-admin-stat="low_stock"><span>Produtos para aprovisionar</span><strong><?= (int)$stats['low_stock'] ?></strong></article></section>
     <section class="admin-panel" id="estoque"><div class="panel-heading"><div><p class="admin-kicker">OPERAÇÃO</p><h2>Estoque disponível</h2><p class="muted">Ajustes positivos registram entrada; negativos registram perdas ou correções. Confirmações de venda baixam o saldo automaticamente.</p></div></div><div class="stock-list">
-        <?php foreach ($products as $product): $isLowStock = (int)$product['stock'] <= (int)$product['reorder_level']; ?><article class="stock-row" data-product-id="<?= (int)$product['id'] ?>" data-stock="<?= (int)$product['stock'] ?>"><div class="stock-summary"><strong><?= h($product['name']) ?></strong><small>Saldo atual: <b><?= (int)$product['stock'] ?></b> unidades · mínimo: <?= (int)$product['reorder_level'] ?></small><span class="stock-level <?= $isLowStock ? 'is-low' : 'is-available' ?>"><?= $isLowStock ? 'Aprovisionamento necessário' : 'Nível suficiente' ?></span></div><form method="post" class="stock-form"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="adjust_stock"><input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>"><label class="sr-only" for="stock-change-<?= (int)$product['id'] ?>">Variação de estoque para <?= h($product['name']) ?></label><input id="stock-change-<?= (int)$product['id'] ?>" name="quantity_change" type="number" step="1" min="-100000" max="100000" placeholder="+/- qtd" required><input name="stock_note" maxlength="255" placeholder="Motivo, opcional"><button class="small-button" type="submit">Ajustar</button></form><form method="post" class="reorder-form"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="update_reorder_level"><input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>"><label for="reorder-level-<?= (int)$product['id'] ?>">Mínimo para reposição</label><input id="reorder-level-<?= (int)$product['id'] ?>" name="reorder_level" type="number" min="0" max="1000000" value="<?= (int)$product['reorder_level'] ?>" required><button class="small-button" type="submit">Salvar</button></form></article><?php endforeach; ?>
+        <?php foreach ($products as $product): $isLowStock = (int)$product['stock'] <= (int)$product['reorder_level']; ?><article class="stock-row" data-product-id="<?= (int)$product['id'] ?>" data-stock="<?= (int)$product['stock'] ?>"><div class="stock-summary"><strong><?= h($product['name']) ?></strong><small>Saldo atual: <b><?= (int)$product['stock'] ?></b> unidades · mínimo: <?= (int)$product['reorder_level'] ?></small><span class="stock-level <?= $isLowStock ? 'is-low' : 'is-available' ?>"><?= $isLowStock ? 'Aprovisionamento necessário' : 'Nível suficiente' ?></span></div><form method="post" class="stock-unified-form"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="save_stock"><input type="hidden" name="product_id" value="<?= (int)$product['id'] ?>"><label class="sr-only" for="stock-change-<?= (int)$product['id'] ?>">Variação de estoque para <?= h($product['name']) ?></label><input id="stock-change-<?= (int)$product['id'] ?>" name="quantity_change" type="number" step="1" min="-100000" max="100000" placeholder="+/- qtd"><input name="stock_note" maxlength="255" placeholder="Motivo, opcional"><label class="reorder-field" for="reorder-level-<?= (int)$product['id'] ?>">Mínimo para reposição</label><input id="reorder-level-<?= (int)$product['id'] ?>" name="reorder_level" type="number" min="0" max="1000000" value="<?= (int)$product['reorder_level'] ?>" required><button class="small-button" type="submit">Salvar</button></form></article><?php endforeach; ?>
     </div><?php if ($stockMovements): ?><div class="stock-history"><div class="admin-toolbar"><h3>Movimentações recentes</h3><div class="stock-history-toolbar"><select id="stock-history-filter" aria-label="Filtrar movimentações de stock"><option value="all">Todas as movimentações</option><option value="restock">Reposições</option><option value="adjustment">Ajustes</option><option value="sale">Vendas</option><option value="sale_reversal">Estornos</option></select></div></div><?php foreach ($stockMovements as $movement): ?><div class="stock-history-row" data-movement-type="<?= h($movement['reason']) ?>"><span class="movement-quantity <?= (int)$movement['quantity_change'] < 0 ? 'is-negative' : 'is-positive' ?>"><?= (int)$movement['quantity_change'] > 0 ? '+' : '' ?><?= (int)$movement['quantity_change'] ?></span><span><strong><?= h($movement['product_name']) ?></strong><small><?= h($stockReasonLabels[$movement['reason']] ?? $movement['reason']) ?><?= $movement['order_id'] ? ' · Pedido #' . (int)$movement['order_id'] : '' ?><?= $movement['note'] ? ' · ' . h($movement['note']) : '' ?></small></span><time><?= h(date('d/m/Y H:i', strtotime($movement['created_at']))) ?></time></div><?php endforeach; ?></div><?php endif; ?></section>
     <section class="admin-panel" id="precos"><div class="panel-heading"><div><p class="admin-kicker">CATÁLOGO</p><h2>Preços dos botijões</h2><p class="muted">Atualize os valores em Kz. As alterações aparecem imediatamente na loja.</p></div></div>
         <?php if (!$products): ?><p class="empty-state">Nenhum produto ativo. Importe o banco de dados e cadastre os produtos.</p><?php else: ?>
@@ -257,9 +265,8 @@ $stockReasonLabels = ['restock' => 'Reposição', 'adjustment' => 'Ajuste', 'sal
             <?php foreach ($orders as $order): $itemQuery->execute([(int)$order['id']]); $orderItems = $itemQuery->fetchAll(); $orderRouteQuery->execute([(int)$order['id']]); $assignedRouteId = (int)($orderRouteQuery->fetchColumn() ?: 0); $creditOutstanding = round((float)$order['total'] - (float)$order['credit_paid'], 2); if ($order['payment_method'] === 'credit') { $repaymentsQuery->execute([(int)$order['id']]); $repayments = $repaymentsQuery->fetchAll(); } else { $repayments = []; } ?>
             <article class="order-card"><div class="order-top"><div><span class="order-number">Pedido #<?= (int)$order['id'] ?></span><span class="order-date"><?= h(date('d/m/Y H:i', strtotime($order['created_at']))) ?></span><div class="order-tracking-row"><span>Rastreio: <?= h($order['tracking_code']) ?></span><button type="button" data-copy-tracking="<?= h($order['tracking_code']) ?>">Copiar</button><a href="../track-order.php?code=<?= h($order['tracking_code']) ?>" target="_blank" rel="noopener">Abrir rastreio</a></div></div><span class="status-badge status-<?= h($order['status']) ?>"><?= h(adminStatusLabel($order['status'])) ?></span></div>
                 <div class="order-content"><div class="order-customer"><h3><?= h($order['customer_name']) ?></h3><a href="tel:<?= h($order['phone']) ?>"><?= h($order['phone']) ?></a><p><?= h($order['street']) ?>, <?= h($order['street_number']) ?><?= $order['complement'] ? ' — ' . h($order['complement']) : '' ?><br><?= h($order['neighborhood']) ?>, <?= h($order['city']) ?><?= $order['postal_code'] !== '' ? ' · Código postal ' . h($order['postal_code']) : '' ?></p><p class="customer-loyalty">Histórico: <?= (int)$order['completed_purchases'] ?> compras concluídas · <?= (int)$order['loyalty_points'] ?> pontos<?= (int)$order['completed_purchases'] >= 10 && (int)$order['loyalty_points'] >= 200 ? ' · Crédito disponível' : '' ?></p><?php if ($order['notes']): ?><p class="order-notes"><strong>Observação:</strong> <?= h($order['notes']) ?></p><?php endif; ?></div><div class="order-details"><strong><?= money((float)$order['total']) ?></strong><span>Pagamento: <?= h($paymentLabels[$order['payment_method']] ?? $order['payment_method']) ?></span><?php if ($order['coupon_code']): ?><span>Cupom <?= h($order['coupon_code']) ?> · desconto <?= money((float)$order['discount_amount']) ?></span><?php endif; ?><?php if ((float)$order['interest_amount'] > 0): ?><span>Juros: <?= money((float)$order['interest_amount']) ?></span><?php endif; ?><ul><?php foreach ($orderItems as $item): ?><li><?= (int)$item['quantity'] ?>× <?= h($item['product_name']) ?> <small>(<?= money((float)$item['unit_price']) ?>)</small></li><?php endforeach; ?></ul></div></div>
-                <form method="post" class="status-form"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="update_status"><input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>"><label for="status-<?= (int)$order['id'] ?>">Estado do pedido</label><select id="status-<?= (int)$order['id'] ?>" name="status"><?php foreach ($validStatuses as $status): ?><option value="<?= h($status) ?>" <?= $order['status'] === $status ? 'selected' : '' ?>><?= h(adminStatusLabel($status)) ?></option><?php endforeach; ?></select><button type="submit" class="small-button">Atualizar</button></form>
                 <?php if ($order['payment_method'] === 'credit'): ?><div class="credit-account"><div><strong>Saldo do crédito: <?= money(max(0, $creditOutstanding)) ?></strong><small>Recebido: <?= money((float)$order['credit_paid']) ?> de <?= money((float)$order['total']) ?></small></div><?php if ($repayments): ?><ul><?php foreach ($repayments as $repayment): ?><li><?= money((float)$repayment['amount']) ?> · <?= h(date('d/m/Y H:i', strtotime($repayment['created_at']))) ?><?= $repayment['note'] ? ' · ' . h($repayment['note']) : '' ?></li><?php endforeach; ?></ul><?php endif; ?><?php if ($creditOutstanding > 0 && !in_array($order['status'], ['new', 'cancelled'], true)): ?><form method="post" class="credit-payment-form"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="record_credit_payment"><input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>"><label class="sr-only" for="credit-amount-<?= (int)$order['id'] ?>">Valor recebido para o pedido <?= (int)$order['id'] ?></label><input id="credit-amount-<?= (int)$order['id'] ?>" name="amount" type="number" min="0.01" max="<?= h(number_format($creditOutstanding, 2, '.', '')) ?>" step="0.01" placeholder="Valor recebido (Kz)" required><input name="payment_note" maxlength="255" placeholder="Observação, opcional"><button class="small-button" type="submit">Registrar pagamento</button></form><?php endif; ?></div><?php endif; ?>
-                <form method="post" class="route-assign-form"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="assign_route"><input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>"><label for="order-route-<?= (int)$order['id'] ?>">Rota da frota</label><select id="order-route-<?= (int)$order['id'] ?>" name="route_id"><option value="0">Sem rota atribuída</option><?php foreach ($routes as $route): if ($route['status'] !== 'completed'): ?><option value="<?= (int)$route['id'] ?>" <?= $assignedRouteId === (int)$route['id'] ? 'selected' : '' ?>><?= h($route['route_name'] . ' · ' . date('d/m', strtotime($route['route_date'])) . ' · ' . $route['plate']) ?></option><?php endif; endforeach; ?></select><button type="submit" class="small-button">Atribuir</button></form>
+                <form method="post" class="order-update-form"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="save_order"><input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>"><div class="order-update-field"><label for="status-<?= (int)$order['id'] ?>">Estado do pedido</label><select id="status-<?= (int)$order['id'] ?>" name="status"><?php foreach ($validStatuses as $status): ?><option value="<?= h($status) ?>" <?= $order['status'] === $status ? 'selected' : '' ?>><?= h(adminStatusLabel($status)) ?></option><?php endforeach; ?></select></div><div class="order-update-field"><label for="order-route-<?= (int)$order['id'] ?>">Rota da frota</label><select id="order-route-<?= (int)$order['id'] ?>" name="route_id"><option value="0">Sem rota atribuída</option><?php foreach ($routes as $route): if ($route['status'] !== 'completed' || $assignedRouteId === (int)$route['id']): ?><option value="<?= (int)$route['id'] ?>" <?= $assignedRouteId === (int)$route['id'] ? 'selected' : '' ?>><?= h($route['route_name'] . ' · ' . date('d/m', strtotime($route['route_date'])) . ' · ' . $route['plate']) ?></option><?php endif; endforeach; ?></select></div><button type="submit" class="small-button">Salvar alterações</button></form>
             </article><?php endforeach; ?>
         </div><?php endif; ?>
     </section>
