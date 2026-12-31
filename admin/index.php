@@ -412,9 +412,9 @@ $tabClass = static fn(string $tab): string => $tab === $GLOBALS['activeTab'] ? '
 </div>
 </div>
 <script src="../assets/js/admin-loading.js?v=<?= filemtime(__DIR__ . '/../assets/js/admin-loading.js') ?>" defer></script>
-<script src="../assets/js/admin-organized.js?v=1" defer></script>
+<script src="../assets/js/admin-organized.js?v=<?= filemtime(__DIR__ . '/../assets/js/admin-organized.js') ?>" defer></script>
 <script src="../assets/js/admin-layout.js?v=<?= filemtime(__DIR__ . '/../assets/js/admin-layout.js') ?>" defer></script>
 <script src="../assets/js/admin-dashboard.js?v=<?= filemtime(__DIR__ . '/../assets/js/admin-dashboard.js') ?>" defer></script>
-<script src="../assets/js/admin-notifications.js?v=1" defer></script>
+<script src="../assets/js/admin-notifications.js?v=<?= filemtime(__DIR__ . '/../assets/js/admin-notifications.js') ?>" defer></script>
 </body>
 </html>

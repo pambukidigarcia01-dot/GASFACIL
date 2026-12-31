@@ -68,7 +68,7 @@ if ($code !== '') {
         </section>
     <?php endif; ?>
 </main>
-<script src="assets/js/track-order.js?v=1" defer></script>
+<script src="assets/js/track-order.js?v=<?= filemtime(__DIR__ . '/assets/js/track-order.js') ?>" defer></script>
 <div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue / Lokota"><button type="button" class="lang-toggle" aria-label="Idioma / Language" aria-expanded="false"><svg class="lang-globe" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.5 8.5h15M4.5 15.5h15"/><ellipse class="lang-meridian" cx="12" cy="12" rx="4.2" ry="9"/></svg></button><div class="lang-list"><button type="button" data-lang="pt" data-tip="Português" aria-label="Português">PT</button><button type="button" data-lang="en" data-tip="English" aria-label="English">EN</button><button type="button" data-lang="fr" data-tip="Français" aria-label="Français">FR</button><button type="button" data-lang="ln" data-tip="Lingála" aria-label="Lingála">LN</button><button type="button" data-lang="kg" data-tip="Kikongo" aria-label="Kikongo">KG</button></div></div>
 <script src="assets/js/translate.js?v=<?= filemtime(__DIR__ . '/assets/js/translate.js') ?>" defer></script>
 </body>
