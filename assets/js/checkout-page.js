@@ -65,6 +65,7 @@
     }
 
     function setBusy(busy) {
+        if (window.SiteLoading) { if (busy) window.SiteLoading.start(); else window.SiteLoading.stop(); }
         document.querySelectorAll('#dedicated-checkout-form button[type="submit"], #checkout-page-action button[type="submit"]').forEach((button) => {
             button.disabled = busy;
             button.classList.toggle('is-loading', busy);

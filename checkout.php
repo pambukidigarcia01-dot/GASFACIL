@@ -32,6 +32,7 @@ try {
     <link rel="stylesheet" href="assets/css/checkout-extras.css?v=<?= filemtime(__DIR__ . '/assets/css/checkout-extras.css') ?>">
     <link rel="stylesheet" href="assets/css/checkout-page.css?v=<?= filemtime(__DIR__ . '/assets/css/checkout-page.css') ?>">
     <link rel="stylesheet" href="assets/css/lang.css?v=<?= filemtime(__DIR__ . '/assets/css/lang.css') ?>">
+    <link rel="stylesheet" href="assets/css/site-loading.css?v=<?= filemtime(__DIR__ . '/assets/css/site-loading.css') ?>">
 </head>
 <body class="checkout-page-body">
 <div id="google_translate_element" hidden></div><header class="checkout-page-header">
@@ -69,6 +70,7 @@ try {
     <section class="checkout-success-state" id="checkout-success-state" hidden><span class="success-check" aria-hidden="true">✓</span><p class="eyebrow">PEDIDO ENVIADO</p><h1>Recebemos o seu pedido.</h1><p id="checkout-success-message"></p><p>Guarde este código único para consultar os detalhes e o estado do pedido:</p><p class="tracking-code-display" id="tracking-code-display"></p><a class="button button-primary" id="tracking-link" href="track-order.php">Acompanhar pedido <span>→</span></a><p>O pedido já está disponível no painel Admin, aguardando confirmação da equipa.</p><a class="checkout-store-link" href="index.php">Voltar à loja</a></section>
 </main>
 <div class="checkout-page-action" id="checkout-page-action" hidden><div><span>Total estimado</span><strong id="checkout-page-sticky-total">Kz 0,00</strong></div><button class="button button-primary" type="submit" form="dedicated-checkout-form">Finalizar pedido <span>→</span></button></div>
+<script src="assets/js/site-loading.js?v=<?= filemtime(__DIR__ . '/assets/js/site-loading.js') ?>" defer></script>
 <script src="assets/js/checkout-page.js?v=<?= filemtime(__DIR__ . '/assets/js/checkout-page.js') ?>" defer></script>
 <div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue / Lokota"><button type="button" class="lang-toggle" aria-label="Idioma / Language" aria-expanded="false"><svg class="lang-globe" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.5 8.5h15M4.5 15.5h15"/><ellipse class="lang-meridian" cx="12" cy="12" rx="4.2" ry="9"/></svg></button><div class="lang-list"><button type="button" data-lang="pt" data-tip="Português" aria-label="Português">PT</button><button type="button" data-lang="en" data-tip="English" aria-label="English">EN</button><button type="button" data-lang="fr" data-tip="Français" aria-label="Français">FR</button><button type="button" data-lang="ln" data-tip="Lingála" aria-label="Lingála">LN</button><button type="button" data-lang="kg" data-tip="Kikongo" aria-label="Kikongo">KG</button></div></div>
 <script src="assets/js/translate.js?v=<?= filemtime(__DIR__ . '/assets/js/translate.js') ?>" defer></script>

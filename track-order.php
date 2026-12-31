@@ -48,6 +48,7 @@ if ($code !== '') {
     <link rel="stylesheet" href="assets/css/brand.css?v=<?= filemtime(__DIR__ . '/assets/css/brand.css') ?>">
     <link rel="stylesheet" href="assets/css/order-tracking.css?v=<?= filemtime(__DIR__ . '/assets/css/order-tracking.css') ?>">
     <link rel="stylesheet" href="assets/css/lang.css?v=<?= filemtime(__DIR__ . '/assets/css/lang.css') ?>">
+    <link rel="stylesheet" href="assets/css/site-loading.css?v=<?= filemtime(__DIR__ . '/assets/css/site-loading.css') ?>">
 </head>
 <body class="tracking-page-body">
 <div id="google_translate_element" hidden></div><header class="tracking-header"><a translate="no" class="brand" href="index.php"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>RASTREAMENTO DE PEDIDO</small></span></a><div class="header-right"><a href="index.php#produtos">Voltar à loja</a></div></header>
@@ -68,6 +69,7 @@ if ($code !== '') {
         </section>
     <?php endif; ?>
 </main>
+<script src="assets/js/site-loading.js?v=<?= filemtime(__DIR__ . '/assets/js/site-loading.js') ?>" defer></script>
 <script src="assets/js/track-order.js?v=<?= filemtime(__DIR__ . '/assets/js/track-order.js') ?>" defer></script>
 <div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue / Lokota"><button type="button" class="lang-toggle" aria-label="Idioma / Language" aria-expanded="false"><svg class="lang-globe" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.5 8.5h15M4.5 15.5h15"/><ellipse class="lang-meridian" cx="12" cy="12" rx="4.2" ry="9"/></svg></button><div class="lang-list"><button type="button" data-lang="pt" data-tip="Português" aria-label="Português">PT</button><button type="button" data-lang="en" data-tip="English" aria-label="English">EN</button><button type="button" data-lang="fr" data-tip="Français" aria-label="Français">FR</button><button type="button" data-lang="ln" data-tip="Lingála" aria-label="Lingála">LN</button><button type="button" data-lang="kg" data-tip="Kikongo" aria-label="Kikongo">KG</button></div></div>
 <script src="assets/js/translate.js?v=<?= filemtime(__DIR__ . '/assets/js/translate.js') ?>" defer></script>

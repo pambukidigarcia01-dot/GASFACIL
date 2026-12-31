@@ -103,6 +103,7 @@
             const button = proofForm.querySelector('button[type="submit"]');
             button.disabled = true;
             feedback.textContent = 'A enviar…';
+            if (window.SiteLoading) window.SiteLoading.start();
             const data = new FormData();
             data.append('tracking_code', code);
             data.append('proof', file);
@@ -112,6 +113,7 @@
                 if (!response.ok || !result.success) throw new Error(result.message || 'Não foi possível enviar o comprovativo.');
                 window.location.reload();
             } catch (error) {
+                if (window.SiteLoading) window.SiteLoading.stop();
                 feedback.textContent = error.message || 'Falha de conexão. Tente novamente.';
                 feedback.classList.add('is-error');
                 button.disabled = false;
