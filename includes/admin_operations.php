@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/order_tracking.php';
+require_once __DIR__ . '/payment_proofs.php';
 
 function changeOrderStatus(PDO $pdo, int $orderId, string $status): string
 {
@@ -11,11 +12,15 @@ function changeOrderStatus(PDO $pdo, int $orderId, string $status): string
     }
     $pdo->beginTransaction();
     try {
-        $orderQuery = $pdo->prepare('SELECT id, customer_name, phone, status FROM orders WHERE id = ? FOR UPDATE');
+        $orderQuery = $pdo->prepare('SELECT id, customer_name, phone, status, payment_status FROM orders WHERE id = ? FOR UPDATE');
         $orderQuery->execute([$orderId]);
         $order = $orderQuery->fetch();
         if (!$order) {
             throw new DomainException('Pedido não encontrado.');
+        }
+
+        if (in_array($status, ['delivering', 'completed'], true) && !paymentAllowsDelivery((string)$order['payment_status'])) {
+            throw new DomainException('Este pedido só pode ir para entrega/concluído depois de o comprovativo de pagamento ser enviado e aprovado.');
         }
 
         $saleQuery = $pdo->prepare('SELECT reversed_at FROM order_sales WHERE order_id = ? FOR UPDATE');

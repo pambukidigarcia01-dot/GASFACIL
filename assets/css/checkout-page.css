@@ -10,3 +10,10 @@
 .payment-details p{margin:0;font-size:13px;line-height:1.6;color:#2c3d33;white-space:pre-line;overflow-wrap:anywhere}
 .payment-none{padding:14px;border-radius:10px;background:#fff4e8;color:#8a4a12;font-size:13px}
 @keyframes payFade{from{opacity:0;transform:translateY(-4px)}}
+
+.proof-upload{margin-top:12px;padding:14px 16px;border-radius:10px;border:1px dashed #4c8059;background:#fff}
+.proof-upload[hidden]{display:none}
+.proof-upload label{display:block;font-size:13px;font-weight:800;color:#17291f;margin-bottom:8px}
+.proof-upload label span{font-weight:500;color:#5b6b60}
+.proof-upload input[type=file]{width:100%;font:500 13px 'DM Sans',Arial,sans-serif}
+.proof-upload small{display:block;margin-top:8px;font-size:12px;line-height:1.5;color:#5b6b60}

@@ -173,3 +173,22 @@ body.is-booting::after{content:"Em Processamento...";position:fixed;top:50%;left
 .switch input:checked+.switch-track::after{transform:translateX(18px)}
 .switch input:focus-visible+.switch-track{outline:2px solid var(--green);outline-offset:2px}
 @media(max-width:700px){.payment-admin-fields{grid-template-columns:1fr}}
+
+/* Comprovativos de pagamento */
+.proof-toggle{display:flex!important;align-items:center;gap:9px;padding:10px 12px;border:1px dashed #cfd6cc;border-radius:8px;background:#f8faf6;font-size:12px!important}
+.proof-toggle input{width:auto!important;accent-color:var(--green)}
+.proof-box{margin:12px 0;padding:14px 16px;border:1px solid var(--hair);border-radius:12px;background:#fbfcfa}
+.proof-box.proof-under_review{border-color:#e9a63c;background:#fffaf0}
+.proof-box.proof-awaiting_proof,.proof-box.proof-rejected{border-color:#e2b0a0;background:#fff7f4}
+.proof-box.proof-approved{border-color:#bcd9bf;background:#f3faf3}
+.proof-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.proof-chip{font-size:11px;font-weight:800;border-radius:999px;padding:4px 10px;background:#eef2ec;color:#3b4d42}
+.proof-chip-under_review{background:#ffe9bf;color:#7a4b00}.proof-chip-awaiting_proof,.proof-chip-rejected{background:#fde2e2;color:#a02828}.proof-chip-approved{background:#d9eed9;color:#1f6a35}
+.proof-empty{margin:0;font-size:12px;color:#7a4b3a}
+.proof-item{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-top:1px solid #edf0ea}
+.proof-file a{font-weight:800;font-size:13px;color:var(--green);overflow-wrap:anywhere}
+.proof-file small{display:block;color:var(--muted-2);font-size:11px;margin-top:2px}
+.proof-review{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.proof-review input{border:1px solid #dfe4dc;border-radius:7px;padding:7px 9px;font:500 12px 'DM Sans',Arial,sans-serif;min-width:200px}
+.proof-approve{background:var(--green)!important;color:#fff!important}
+.proof-reject{background:#fff!important;color:#a02828!important;border:1px solid #e2b0b0!important}

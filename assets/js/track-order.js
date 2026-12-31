@@ -60,6 +60,7 @@
                 alertElement.focus();
                 alertElement.classList.add('has-new-update');
             }
+            if (order.payment_status && order.payment_status !== orderView.dataset.paymentStatus) { window.location.reload(); return; }
             lastStatus = order.status;
             orderView.dataset.currentStatus = order.status;
         } catch {
@@ -87,6 +88,36 @@
             button.textContent = code;
         }
     });
+
+    const proofForm = document.getElementById('proof-form');
+    if (proofForm) {
+        const feedback = document.getElementById('proof-feedback');
+        const fileInput = document.getElementById('proof-file');
+        proofForm.addEventListener('submit', async (event) => {
+            event.preventDefault();
+            feedback.textContent = '';
+            feedback.classList.remove('is-error');
+            const file = fileInput.files[0];
+            if (!file) { feedback.textContent = 'Selecione o ficheiro.'; feedback.classList.add('is-error'); return; }
+            if (file.size > 5 * 1024 * 1024) { feedback.textContent = 'O ficheiro deve ter até 5 MB.'; feedback.classList.add('is-error'); return; }
+            const button = proofForm.querySelector('button[type="submit"]');
+            button.disabled = true;
+            feedback.textContent = 'A enviar…';
+            const data = new FormData();
+            data.append('tracking_code', code);
+            data.append('proof', file);
+            try {
+                const response = await fetch('api/upload-proof.php', { method: 'POST', body: data, headers: { Accept: 'application/json' } });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.success) throw new Error(result.message || 'Não foi possível enviar o comprovativo.');
+                window.location.reload();
+            } catch (error) {
+                feedback.textContent = error.message || 'Falha de conexão. Tente novamente.';
+                feedback.classList.add('is-error');
+                button.disabled = false;
+            }
+        });
+    }
 
     window.setInterval(refreshOrder, 15000);
     document.addEventListener('visibilitychange', () => {

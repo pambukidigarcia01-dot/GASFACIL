@@ -10,6 +10,7 @@ use PDO;
 require_once __DIR__ . '/../../includes/store_rules.php';
 require_once __DIR__ . '/../../includes/order_tracking.php';
 require_once __DIR__ . '/../../includes/payment_methods.php';
+require_once __DIR__ . '/../../includes/payment_proofs.php';
 
 final class OrderService
 {
@@ -112,6 +113,7 @@ final class OrderService
                 'notes' => $notes ?: null,
                 'subtotal' => $subtotal,
                 'total' => $total,
+                'payment_status' => ($chosenMethod !== null && (int)$chosenMethod['requires_proof'] === 1) ? 'awaiting_proof' : 'not_required',
             ]);
 
             $this->repository->insertStatusHistory($pdo, $orderId, 'new', trackingStatusMessage('new'));
@@ -129,7 +131,7 @@ final class OrderService
             }
 
             $pdo->commit();
-            return ['order_id' => $orderId, 'tracking_code' => $trackingCode, 'subtotal' => $subtotal, 'discount' => $discount, 'interest' => $interest, 'total' => $total];
+            return ['order_id' => $orderId, 'payment_status' => ($chosenMethod !== null && (int)$chosenMethod['requires_proof'] === 1) ? 'awaiting_proof' : 'not_required', 'tracking_code' => $trackingCode, 'subtotal' => $subtotal, 'discount' => $discount, 'interest' => $interest, 'total' => $total];
         } catch (\Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
