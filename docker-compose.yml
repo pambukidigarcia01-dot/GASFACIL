@@ -2,6 +2,7 @@ services:
   db:
     image: mysql:8.0
     restart: unless-stopped
+    command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
     environment:
       MYSQL_ROOT_PASSWORD: ${DB_PASS}
       MYSQL_DATABASE: ${DB_NAME:-chama_gas}
@@ -49,6 +50,7 @@ configs:
   # Schema embutido: não depende de arquivo no host (Portainer/VPS)
   schema:
     content: |
+      SET NAMES utf8mb4;
       CREATE DATABASE IF NOT EXISTS chama_gas CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
       USE chama_gas;
 
