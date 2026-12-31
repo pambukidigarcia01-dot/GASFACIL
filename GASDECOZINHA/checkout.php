@@ -1,0 +1,64 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/app/bootstrap.php';
+
+use App\Core\Session;
+
+Session::start('gasfacil_checkout');
+$checkoutCsrf = Session::token('checkout_csrf');
+?>
+<!doctype html>
+<html lang="pt-AO">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f1e8">
+    <meta name="description" content="Finalize o seu pedido GÁS FACIL.">
+    <title>Finalizar pedido — GÁS FACIL</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/brand.css">
+    <link rel="stylesheet" href="assets/css/checkout-extras.css">
+    <link rel="stylesheet" href="assets/css/checkout-page.css">
+</head>
+<body class="checkout-page-body">
+<header class="checkout-page-header">
+    <a class="brand" href="index.php" aria-label="GÁS FACIL — voltar à loja"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>FINALIZAÇÃO DO PEDIDO</small></span></a>
+    <a class="checkout-back-link" href="index.php#produtos">← Voltar à loja</a>
+</header>
+<main class="checkout-page-main">
+    <nav class="checkout-progress" aria-label="Etapas do pedido"><span class="is-done"><b>1</b> Produtos</span><i></i><span class="is-current"><b>2</b> Entrega e pagamento</span><i></i><span><b>3</b> Confirmação</span></nav>
+    <div class="checkout-page-heading"><div><p class="eyebrow">ÚLTIMA ETAPA</p><h1>Finalize o seu pedido</h1><p>Informe o contacto e o endereço. O pedido só será enviado ao Admin depois de tocar em “Finalizar pedido”.</p></div></div>
+    <div class="checkout-page-layout" id="checkout-layout">
+        <section class="checkout-form-panel">
+            <form id="dedicated-checkout-form">
+                <section class="checkout-form-section"><div class="checkout-section-heading"><span>01</span><div><h2>Dados do cliente</h2><p>O telefone identifica o seu cadastro e o histórico de compras.</p></div></div>
+                    <div class="checkout-fields"><label class="field field-full">Nome completo<input name="customer_name" type="text" autocomplete="name" maxlength="120" placeholder="Nome do cliente" required></label><label class="field">Número de telefone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="923 000 000" required></label><label class="field">Código postal <span>(opcional)</span><input name="postal_code" type="text" autocomplete="postal-code" maxlength="30" placeholder="Se disponível"></label></div>
+                </section>
+                <section class="checkout-form-section"><div class="checkout-section-heading"><span>02</span><div><h2>Local de entrega</h2><p>Preencha o endereço onde devemos entregar o gás.</p></div></div>
+                    <div class="checkout-fields"><label class="field field-full">Rua ou avenida<input name="street" type="text" autocomplete="street-address" maxlength="180" placeholder="Ex.: Rua da Missão" required></label><label class="field">Número<input name="street_number" type="text" maxlength="20" placeholder="Nº" required></label><label class="field">Complemento <span>(opcional)</span><input name="complement" type="text" maxlength="100" placeholder="Bloco, casa..."></label><label class="field">Bairro<input name="neighborhood" type="text" maxlength="100" placeholder="Bairro" required></label><label class="field">Cidade<input name="city" type="text" maxlength="100" placeholder="Cidade" required></label></div>
+                </section>
+                <section class="checkout-form-section"><div class="checkout-section-heading"><span>03</span><div><h2>Forma de pagamento</h2><p>Selecione como pretende pagar o pedido.</p></div></div>
+                    <fieldset class="payment-options"><legend class="sr-only">Forma de pagamento</legend><label class="payment-option"><input type="radio" name="payment_method" value="paypay" required><span><strong>PayPay</strong><small>Pagamento via PayPay</small></span></label><label class="payment-option"><input type="radio" name="payment_method" value="bank" required><span><strong>Via banco</strong><small>Transferência bancária</small></span></label><label class="payment-option"><input type="radio" name="payment_method" value="express" required><span><strong>Express</strong><small>Pagamento Express</small></span></label><label class="payment-option"><input type="radio" name="payment_method" value="cash" required><span><strong>Em mão</strong><small>Pagamento na entrega</small></span></label><label class="payment-option payment-option-credit"><input type="radio" name="payment_method" value="credit" required><span><strong>Crédito de cliente</strong><small>Disponível após 10 compras e 200 pontos · juros de 5%</small></span></label></fieldset>
+                </section>
+                <section class="checkout-form-section checkout-coupon-section"><div class="checkout-section-heading"><span>04</span><div><h2>Cupom e observações</h2><p>Use um código promocional se tiver.</p></div></div>
+                    <div class="checkout-fields"><div class="field field-full coupon-field"><label for="checkout-coupon-code">Cupom de desconto</label><div class="coupon-controls"><input id="checkout-coupon-code" type="text" maxlength="40" placeholder="Digite o seu código"><button id="checkout-apply-coupon" class="small-button" type="button">Aplicar</button><button id="checkout-remove-coupon" class="small-button coupon-remove" type="button" hidden>Remover</button></div><small id="checkout-coupon-feedback" role="status"></small></div><label class="field field-full">Observações <span>(opcional)</span><textarea name="notes" rows="3" maxlength="500" placeholder="Instruções para localizar o endereço"></textarea></label></div>
+                </section>
+                <div class="checkout-page-feedback" id="checkout-page-feedback" role="alert" aria-live="polite"></div>
+                <input type="hidden" name="csrf_token" value="<?= h($checkoutCsrf) ?>">
+                <button class="button button-primary checkout-page-submit" type="submit">Finalizar pedido <span>→</span></button>
+                <p class="checkout-submit-note">O pedido será enviado ao Admin para confirmação. O estoque só é baixado quando o Admin confirma a venda.</p>
+            </form>
+        </section>
+        <aside class="checkout-summary-panel"><div class="summary-panel-heading"><div><p class="eyebrow">REVISÃO</p><h2>Resumo do pedido</h2></div><a href="index.php#produtos">Editar produtos</a></div><div id="checkout-page-items" class="checkout-page-items"></div><div class="checkout-summary-totals"><div><span>Produtos</span><strong id="checkout-page-subtotal">Kz 0,00</strong></div><div id="checkout-page-discount-row" hidden><span>Desconto</span><strong id="checkout-page-discount">− Kz 0,00</strong></div><div id="checkout-page-interest-row" hidden><span>Juros do crédito (5%)</span><strong id="checkout-page-interest">Kz 0,00</strong></div><div class="checkout-summary-grand"><span>Total estimado <small>Frete a combinar</small></span><strong id="checkout-page-total">Kz 0,00</strong></div></div><p class="checkout-admin-note"><span aria-hidden="true">✓</span> Ao finalizar, o pedido aparece no painel Admin para atendimento.</p></aside>
+    </div>
+    <section class="checkout-empty-state" id="checkout-empty-state" hidden><span>▱</span><h2>Seu carrinho está vazio</h2><p>Volte à loja e adicione um produto antes de finalizar.</p><a class="button button-dark" href="index.php#produtos">Voltar aos produtos</a></section>
+    <section class="checkout-success-state" id="checkout-success-state" hidden><span class="success-check" aria-hidden="true">✓</span><p class="eyebrow">PEDIDO ENVIADO</p><h1>Recebemos o seu pedido.</h1><p id="checkout-success-message"></p><p>Guarde este código único para consultar os detalhes e o estado do pedido:</p><p class="tracking-code-display" id="tracking-code-display"></p><a class="button button-primary" id="tracking-link" href="track-order.php">Acompanhar pedido <span>→</span></a><p>O pedido já está disponível no painel Admin, aguardando confirmação da equipa.</p><a class="checkout-store-link" href="index.php">Voltar à loja</a></section>
+</main>
+<div class="checkout-page-action" id="checkout-page-action" hidden><div><span>Total estimado</span><strong id="checkout-page-sticky-total">Kz 0,00</strong></div><button class="button button-primary" type="submit" form="dedicated-checkout-form">Finalizar pedido <span>→</span></button></div>
+<script src="assets/js/checkout-page.js?v=1" defer></script>
+</body>
+</html>

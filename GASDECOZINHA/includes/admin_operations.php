@@ -1,0 +1,136 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/order_tracking.php';
+
+function changeOrderStatus(PDO $pdo, int $orderId, string $status): string
+{
+    $validStatuses = ['new', 'confirmed', 'delivering', 'completed', 'cancelled'];
+    if (!in_array($status, $validStatuses, true)) {
+        throw new DomainException('Estado do pedido inválido.');
+    }
+    $pdo->beginTransaction();
+    try {
+        $orderQuery = $pdo->prepare('SELECT id, customer_name, phone, status FROM orders WHERE id = ? FOR UPDATE');
+        $orderQuery->execute([$orderId]);
+        $order = $orderQuery->fetch();
+        if (!$order) {
+            throw new DomainException('Pedido não encontrado.');
+        }
+
+        $saleQuery = $pdo->prepare('SELECT reversed_at FROM order_sales WHERE order_id = ? FOR UPDATE');
+        $saleQuery->execute([$orderId]);
+        $sale = $saleQuery->fetch();
+        $saleActive = $sale && $sale['reversed_at'] === null;
+        $requiresSale = in_array($status, ['confirmed', 'delivering', 'completed'], true);
+
+        if ($requiresSale && !$saleActive) {
+            $itemsQuery = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL');
+            $itemsQuery->execute([$orderId]);
+            $items = $itemsQuery->fetchAll();
+            foreach ($items as $item) {
+                $inventoryQuery = $pdo->prepare('SELECT quantity FROM product_inventory WHERE product_id = ? FOR UPDATE');
+                $inventoryQuery->execute([(int)$item['product_id']]);
+                $inventory = $inventoryQuery->fetch();
+                if (!$inventory || (int)$inventory['quantity'] < (int)$item['quantity']) {
+                    throw new DomainException('Estoque insuficiente para confirmar este pedido. Ajuste o estoque antes de confirmar.');
+                }
+                $pdo->prepare('UPDATE product_inventory SET quantity = quantity - ? WHERE product_id = ?')->execute([(int)$item['quantity'], (int)$item['product_id']]);
+                $pdo->prepare("INSERT INTO stock_movements (product_id, order_id, quantity_change, reason, note) VALUES (?, ?, ?, 'sale', ?)")->execute([(int)$item['product_id'], $orderId, -(int)$item['quantity'], 'Venda confirmada']);
+            }
+            $pdo->prepare('INSERT INTO order_sales (order_id, realized_at, reversed_at) VALUES (?, CURRENT_TIMESTAMP, NULL) ON DUPLICATE KEY UPDATE realized_at = CURRENT_TIMESTAMP, reversed_at = NULL')->execute([$orderId]);
+            $saleActive = true;
+        } elseif (!$requiresSale && $saleActive) {
+            $itemsQuery = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL');
+            $itemsQuery->execute([$orderId]);
+            foreach ($itemsQuery->fetchAll() as $item) {
+                $pdo->prepare('UPDATE product_inventory SET quantity = quantity + ? WHERE product_id = ?')->execute([(int)$item['quantity'], (int)$item['product_id']]);
+                $pdo->prepare("INSERT INTO stock_movements (product_id, order_id, quantity_change, reason, note) VALUES (?, ?, ?, 'sale_reversal', ?)")->execute([(int)$item['product_id'], $orderId, (int)$item['quantity'], 'Venda cancelada ou reaberta']);
+            }
+            $pdo->prepare('UPDATE order_sales SET reversed_at = CURRENT_TIMESTAMP WHERE order_id = ?')->execute([$orderId]);
+            $saleActive = false;
+        }
+
+        $pdo->prepare('INSERT INTO customers (name, phone) VALUES (?, ?) ON DUPLICATE KEY UPDATE name = VALUES(name)')->execute([$order['customer_name'], $order['phone']]);
+        $purchaseQuery = $pdo->prepare("SELECT id FROM loyalty_transactions WHERE order_id = ? AND reason = 'purchase'");
+        $purchaseQuery->execute([$orderId]);
+        $hasPurchasePoints = (bool)$purchaseQuery->fetch();
+        if ($status === 'completed') {
+            $pdo->prepare("INSERT INTO loyalty_transactions (order_id, phone, points, reason) VALUES (?, ?, 20, 'purchase') ON DUPLICATE KEY UPDATE points = 20")->execute([$orderId, $order['phone']]);
+            $pdo->prepare("INSERT INTO loyalty_transactions (order_id, phone, points, reason) VALUES (?, ?, 0, 'reversal') ON DUPLICATE KEY UPDATE points = 0")->execute([$orderId, $order['phone']]);
+        } elseif ($hasPurchasePoints) {
+            $pdo->prepare("INSERT INTO loyalty_transactions (order_id, phone, points, reason) VALUES (?, ?, -20, 'reversal') ON DUPLICATE KEY UPDATE points = -20")->execute([$orderId, $order['phone']]);
+        }
+        $pdo->prepare('UPDATE customers SET loyalty_points = (SELECT COALESCE(SUM(points), 0) FROM loyalty_transactions WHERE phone = ?) WHERE phone = ?')->execute([$order['phone'], $order['phone']]);
+        $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute([$status, $orderId]);
+        if ($order['status'] !== $status) {
+            $pdo->prepare('INSERT INTO order_status_history (order_id, status, message) VALUES (?, ?, ?)')->execute([$orderId, $status, trackingStatusMessage($status)]);
+        }
+        $pdo->commit();
+        return $saleActive ? 'Venda confirmada e estoque atualizado.' : 'Estado do pedido atualizado.';
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
+}
+
+function adjustProductStock(PDO $pdo, int $productId, int $change, string $note): void
+{
+    if ($productId < 1 || $change === 0 || abs($change) > 100000) {
+        throw new DomainException('Informe uma quantidade de ajuste válida.');
+    }
+    $pdo->beginTransaction();
+    try {
+        $query = $pdo->prepare('SELECT quantity FROM product_inventory WHERE product_id = ? FOR UPDATE');
+        $query->execute([$productId]);
+        $stock = $query->fetch();
+        if (!$stock) {
+            throw new DomainException('Produto sem registro de estoque. Reimporte o esquema do banco.');
+        }
+        $newQuantity = (int)$stock['quantity'] + $change;
+        if ($newQuantity < 0) {
+            throw new DomainException('O ajuste deixaria o estoque negativo.');
+        }
+        $pdo->prepare('UPDATE product_inventory SET quantity = ? WHERE product_id = ?')->execute([$newQuantity, $productId]);
+        $reason = $change > 0 ? 'restock' : 'adjustment';
+        $pdo->prepare('INSERT INTO stock_movements (product_id, quantity_change, reason, note) VALUES (?, ?, ?, ?)')->execute([$productId, $change, $reason, $note ?: null]);
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
+}
+
+function recordCreditPayment(PDO $pdo, int $orderId, float $amount, string $note): void
+{
+    if ($orderId < 1 || $amount <= 0 || $amount > 100000000 || mb_strlen($note) > 255) {
+        throw new DomainException('Informe um valor de pagamento válido.');
+    }
+    $amount = round($amount, 2);
+    $pdo->beginTransaction();
+    try {
+        $orderQuery = $pdo->prepare("SELECT o.total, o.payment_method, o.status, os.order_id AS sale_id, os.reversed_at FROM orders o LEFT JOIN order_sales os ON os.order_id = o.id WHERE o.id = ? FOR UPDATE");
+        $orderQuery->execute([$orderId]);
+        $order = $orderQuery->fetch();
+        if (!$order || $order['payment_method'] !== 'credit' || $order['status'] === 'cancelled' || !$order['sale_id'] || $order['reversed_at'] !== null) {
+            throw new DomainException('Este pedido não possui crédito ativo para pagamento.');
+        }
+        $paidQuery = $pdo->prepare('SELECT COALESCE(SUM(amount), 0) FROM credit_repayments WHERE order_id = ?');
+        $paidQuery->execute([$orderId]);
+        $outstanding = round((float)$order['total'] - (float)$paidQuery->fetchColumn(), 2);
+        if ($amount > $outstanding) {
+            throw new DomainException('O pagamento ultrapassa o saldo devedor de ' . money($outstanding) . '.');
+        }
+        $pdo->prepare('INSERT INTO credit_repayments (order_id, amount, note) VALUES (?, ?, ?)')->execute([$orderId, number_format($amount, 2, '.', ''), $note ?: null]);
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
+    }
+}
