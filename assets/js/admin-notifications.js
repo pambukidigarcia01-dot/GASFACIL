@@ -56,6 +56,7 @@
     async function refreshNotifications() {
         const liveUpdate = document.getElementById('admin-live-update');
         if (liveUpdate) liveUpdate.classList.add('is-refreshing');
+        if (window.AdminLoading) window.AdminLoading.quiet(true);
         try {
             const response = await fetch('../api/admin-notifications.php', {
                 headers: { 'Accept': 'application/json' },
@@ -75,6 +76,7 @@
         } catch {
             return;
         } finally {
+            if (window.AdminLoading) window.AdminLoading.quiet(false);
             const liveUpdate = document.getElementById('admin-live-update');
             if (liveUpdate) window.setTimeout(() => liveUpdate.classList.remove('is-refreshing'), 400);
         }

@@ -306,8 +306,14 @@
         button.addEventListener('click', () => {
             range = Number(button.dataset.range);
             document.querySelectorAll('.dash-range button').forEach((b) => { const on = b === button; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+            const loading = window.AdminLoading;
+            if (loading) loading.start();
             Object.values(charts).forEach((c) => c.body.classList.add('is-loading'));
-            requestAnimationFrame(() => { renderAll(); Object.values(charts).forEach((c) => c.body.classList.remove('is-loading')); });
+            requestAnimationFrame(() => {
+                renderAll();
+                Object.values(charts).forEach((c) => c.body.classList.remove('is-loading'));
+                if (loading) loading.stop();
+            });
         });
     });
 
