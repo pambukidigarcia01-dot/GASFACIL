@@ -9,3 +9,6 @@
 .order-update-field select{width:100%;min-width:0;border:1px solid #dfe4dc;border-radius:6px;background:#fff;padding:9px;color:var(--ink);font-size:11px;outline:none}
 .order-update-field select:focus{border-color:#6c9b76}
 @media(max-width:760px){.stock-unified-form{grid-template-columns:90px minmax(70px,1fr) auto;min-width:100%}.stock-unified-form .reorder-field{grid-column:1 / 3}.stock-unified-form input[name=reorder_level]{grid-column:3}.stock-unified-form button{grid-column:1 / -1}.order-update-form .small-button{width:100%}}
+
+.route-card-head form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.route-card-head form input[name=route_notes]{flex:1 1 220px;min-width:0;border:1px solid #dfe4dc;border-radius:6px;background:#fff;padding:9px;font-size:11px;outline:none}

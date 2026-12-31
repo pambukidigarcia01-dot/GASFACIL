@@ -2,3 +2,10 @@
 
 .tracking-route{margin-top:16px;padding-top:14px;border-top:1px solid #e5e9e2}
 .tracking-route p:not(.eyebrow){margin:6px 0 0;font-size:12px;color:#46544a;line-height:1.5}
+
+.tracking-route-details{display:grid;gap:6px;margin:10px 0 0}
+.tracking-route-details div{display:flex;justify-content:space-between;gap:12px;font-size:12px}
+.tracking-route-details dt{color:#738077}
+.tracking-route-details dd{margin:0;font-weight:700;text-align:right}
+.tracking-route-details a{color:#205a3f;text-decoration:none}
+.tracking-route-notes{margin:12px 0 0;padding:10px 12px;border-radius:8px;background:#f3f6f1;font-size:12px;color:#17291f;line-height:1.5}

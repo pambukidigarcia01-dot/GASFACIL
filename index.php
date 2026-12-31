@@ -36,13 +36,14 @@ $categories = [
     <link rel="stylesheet" href="assets/css/checkout-extras.css?v=<?= filemtime(__DIR__ . '/assets/css/checkout-extras.css') ?>">
     <link rel="stylesheet" href="assets/css/checkout-flow.css?v=<?= filemtime(__DIR__ . '/assets/css/checkout-flow.css') ?>">
     <link rel="stylesheet" href="assets/css/brand.css?v=<?= filemtime(__DIR__ . '/assets/css/brand.css') ?>">
+    <link rel="stylesheet" href="assets/css/lang.css?v=<?= filemtime(__DIR__ . '/assets/css/lang.css') ?>">
 </head>
 <body>
-<header class="site-header">
+<div id="google_translate_element" hidden></div><header class="site-header">
     <div class="container header-inner">
-        <a class="brand" href="#inicio" aria-label="GÁS FACIL — início"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>ENERGIA QUE CUIDA</small></span></a>
+        <a translate="no" class="brand" href="#inicio" aria-label="GÁS FACIL — início"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>ENERGIA QUE CUIDA</small></span></a>
         <nav class="main-nav" aria-label="Navegação principal"><a href="#produtos">Produtos</a><a href="#vantagens">Por que GÁS FACIL?</a><a href="#como-funciona">Como pedir</a><a href="track-order.php">Rastrear pedido</a></nav>
-        <div class="header-actions"><a class="phone-link" href="#como-funciona"><span>☎</span> Atendimento rápido</a><button class="cart-button" id="open-cart" type="button" aria-label="Abrir carrinho"><span class="cart-icon">▱</span><span class="cart-label">Meu pedido</span><span class="cart-count" id="cart-count">0</span></button><button class="menu-toggle" id="menu-toggle" aria-label="Abrir menu" type="button">☰</button></div>
+        <div class="header-actions"><div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue"><button type="button" data-lang="pt" aria-label="Português">PT</button><button type="button" data-lang="en" aria-label="English">EN</button><button type="button" data-lang="fr" aria-label="Français">FR</button></div><a class="phone-link" href="#como-funciona"><span>☎</span> Atendimento rápido</a><button class="cart-button" id="open-cart" type="button" aria-label="Abrir carrinho"><span class="cart-icon">▱</span><span class="cart-label">Meu pedido</span><span class="cart-count" id="cart-count">0</span></button><button class="menu-toggle" id="menu-toggle" aria-label="Abrir menu" type="button">☰</button></div>
     </div>
 </header>
 <main>
@@ -59,7 +60,7 @@ $categories = [
 
     <section class="cta-section"><div class="container cta-inner"><div><span class="eyebrow">ESTAMOS AQUI PRA VOCÊ</span><h2>Seu próximo pedido<br>pode ser <span>agora.</span></h2></div><a href="#produtos" class="button button-light">Escolher meu gás <span>↗</span></a><div class="cta-flame">✳</div></div></section>
 </main>
-<footer class="site-footer"><div class="container footer-main"><a class="brand footer-brand" href="#inicio"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>ENERGIA QUE CUIDA</small></span></a><p>Energia que cuida de você,<br>em todos os momentos.</p><div class="footer-contact"><strong>Atendimento</strong><a href="#como-funciona">Faça seu pedido online</a><small>Consulte a disponibilidade da entrega</small></div><div class="footer-links"><a href="#produtos">Produtos</a><a href="#vantagens">Sobre nós</a><a href="#como-funciona">Como pedir</a></div></div><div class="container footer-bottom"><span>© <?= date('Y') ?> GÁS FACIL. Todos os direitos reservados.</span><span>Com cuidado, do começo ao fim. <b>✳</b></span></div></footer>
+<footer class="site-footer"><div class="container footer-main"><a translate="no" class="brand footer-brand" href="#inicio"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>ENERGIA QUE CUIDA</small></span></a><p>Energia que cuida de você,<br>em todos os momentos.</p><div class="footer-contact"><strong>Atendimento</strong><a href="#como-funciona">Faça seu pedido online</a><small>Consulte a disponibilidade da entrega</small></div><div class="footer-links"><a href="#produtos">Produtos</a><a href="#vantagens">Sobre nós</a><a href="#como-funciona">Como pedir</a></div></div><div class="container footer-bottom"><span>© <?= date('Y') ?> GÁS FACIL. Todos os direitos reservados.</span><span>Com cuidado, do começo ao fim. <b>✳</b></span></div></footer>
 
 <div class="overlay" id="overlay"></div>
 <aside class="cart-drawer" id="cart-drawer" aria-label="Seu pedido" aria-hidden="true"><div class="drawer-header"><div><span class="eyebrow">SUA ESCOLHA</span><h2>Meu pedido <span id="drawer-count">(0)</span></h2></div><button class="icon-button" id="close-cart" type="button" aria-label="Fechar carrinho">×</button></div><div class="cart-content"><div id="cart-items" class="cart-items"><div class="empty-cart"><span>▱</span><h3>Seu carrinho está vazio</h3><p>Escolha seus produtos para começar.</p><button class="button button-dark" id="continue-shopping" type="button">Ver produtos</button></div></div></div><div class="drawer-footer" id="drawer-footer" hidden><div class="subtotal-row"><span>Subtotal</span><strong id="cart-subtotal">Kz 0,00</strong></div><p>Frete calculado após informar seu endereço.</p><button class="button button-primary checkout-button" id="checkout-button" type="button">Continuar pedido <span>→</span></button><small class="secure-note">🔒 Seus dados estão protegidos</small></div></aside>
@@ -68,5 +69,6 @@ $categories = [
 <div class="checkout-action-bar" id="checkout-action-bar" hidden><div class="checkout-action-inner"><div><span>Total do pedido</span><strong id="sticky-checkout-total">Kz 0,00</strong><small>Frete a combinar · a equipe confirmará a venda</small></div><button class="button button-primary" id="sticky-checkout-submit" type="submit" form="checkout-form">Enviar pedido <span>→</span></button></div></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="assets/js/app.js?v=checkout-page-1" defer></script>
+<script src="assets/js/translate.js?v=<?= filemtime(__DIR__ . '/assets/js/translate.js') ?>" defer></script>
 </body>
 </html>

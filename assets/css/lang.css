@@ -1,0 +1,10 @@
+.lang-switcher{display:inline-flex;gap:2px;padding:3px;border:1px solid #dfe3da;border-radius:999px;background:#fff}
+.lang-switcher button{border:0;background:transparent;border-radius:999px;padding:5px 9px;font:700 10px/1 'DM Sans',Arial,sans-serif;letter-spacing:.04em;color:#46544a;cursor:pointer}
+.lang-switcher button:hover{background:#eef2ec}
+.lang-switcher button.is-active{background:#205a3f;color:#fff}
+.header-right{display:flex;align-items:center;gap:16px}
+/* Esconde a barra e os balões do Google Tradutor */
+body{top:0!important}
+iframe.skiptranslate,.goog-te-banner-frame,#goog-gt-tt,.goog-te-balloon-frame{display:none!important}
+.goog-text-highlight{background:none!important;box-shadow:none!important}
+@media(max-width:620px){.header-right{gap:8px}.lang-switcher button{padding:5px 7px}}
