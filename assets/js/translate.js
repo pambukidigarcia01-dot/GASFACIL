@@ -5,7 +5,7 @@
 (function () {
     'use strict';
     var LANGS = ['pt', 'en', 'fr', 'ln', 'kg'];
-    var TIMEOUT_MS = 10000;
+    var TIMEOUT_MS = 25000;
 
     /* ---------- idioma / cookie ---------- */
     function currentLang() {
@@ -13,12 +13,24 @@
         return match ? match[1] : 'pt';
     }
 
-    function writeCookie(value, expires) {
+    // O Google grava o cookie também no domínio raiz; precisamos limpar/gravar todas as variantes
+    function cookieDomains() {
         var host = location.hostname;
+        var list = [null];
+        if (/^\d+(\.\d+){3}$/.test(host) || host.indexOf('.') === -1) { return list; }
+        var parts = host.split('.');
+        for (var i = 0; i < parts.length - 1; i++) {
+            var suffix = parts.slice(i).join('.');
+            list.push(suffix, '.' + suffix);
+        }
+        return list;
+    }
+
+    function writeCookie(value, expires) {
         var base = 'googtrans=' + value + ';path=/' + (expires ? ';expires=Thu, 01 Jan 1970 00:00:00 GMT' : '');
-        document.cookie = base;
-        document.cookie = base + ';domain=' + host;
-        document.cookie = base + ';domain=.' + host;
+        cookieDomains().forEach(function (domain) {
+            document.cookie = base + (domain ? ';domain=' + domain : '');
+        });
     }
 
     function setLang(lang) {
@@ -116,11 +128,29 @@
 
     /* ---------- fallback: se não traduzir, volta ao português ---------- */
     var fellBack = false;
+    function setLoading(on) {
+        var switcher = document.querySelector('.lang-switcher');
+        if (switcher) { switcher.classList.toggle('is-loading', on); }
+    }
+
+    function showNotice(message) {
+        var box = document.createElement('div');
+        box.className = 'lang-notice';
+        box.setAttribute('role', 'status');
+        box.setAttribute('translate', 'no');
+        box.textContent = message;
+        document.body.appendChild(box);
+        setTimeout(function () { box.classList.add('is-hidden'); }, 6000);
+        setTimeout(function () { box.remove(); }, 6600);
+    }
+
     function fallBackToPortuguese(reason) {
         if (fellBack) { return; }
         fellBack = true;
+        setLoading(false);
         writeCookie('', true);
         markActive('pt');
+        showNotice('A tradução está indisponível neste momento. Mantivemos o português; tente novamente em instantes.');
         if (window.console && console.warn) { console.warn('Tradução indisponível (' + reason + '); mantendo o português.'); }
     }
 
@@ -147,11 +177,13 @@
         script.onerror = function () { fallBackToPortuguese('script bloqueado ou sem internet'); };
         document.head.appendChild(script);
 
+        setLoading(true);
         var waited = 0;
         var timer = setInterval(function () {
             waited += 500;
             if (isTranslated()) {
                 clearInterval(timer);
+                setLoading(false);
                 markActive(lang);
             } else if (waited >= TIMEOUT_MS) {
                 clearInterval(timer);
