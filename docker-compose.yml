@@ -34,6 +34,14 @@ services:
     ports:
       # Só local: quem expõe ao mundo é o nginx/apache da VPS (proxy reverso)
       - "127.0.0.1:${WEB_PORT:-18081}:80"
+    networks:
+      - default
+      - proxy
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:-proxy}
 
 volumes:
   db_data:
