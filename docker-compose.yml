@@ -32,7 +32,8 @@ services:
       ADMIN_USER: ${ADMIN_USER}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD}
     ports:
-      - "80:80"
+      # Só local: quem expõe ao mundo é o nginx/apache da VPS (proxy reverso)
+      - "127.0.0.1:${WEB_PORT:-8081}:80"
 
 volumes:
   db_data:

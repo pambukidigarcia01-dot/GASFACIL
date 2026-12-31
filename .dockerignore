@@ -3,3 +3,4 @@
 *.png
 Dockerfile
 docker-compose.yml
+deploy
