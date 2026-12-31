@@ -18,8 +18,9 @@ final class Database
         $host = getenv('DB_HOST') ?: '127.0.0.1';
         $database = getenv('DB_NAME') ?: 'chama_gas';
         $username = getenv('DB_USER') ?: 'root';
-        $password = getenv('DB_PASS') !== false ? (string)getenv('DB_PASS') : '';
-        $dsn = sprintf('mysql:host=%s;dbname=%s;charset=utf8mb4', $host, $database);
+        $port = getenv('DB_PORT') ?: '10021';
+        $password = getenv('DB_PASS') !== false ? (string)getenv('DB_PASS') : 'root';
+        $dsn = sprintf('mysql:host=%s;port=%s;dbname=%s;charset=utf8mb4', $host, $port, $database);
 
         self::$connection = new PDO($dsn, $username, $password, [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,

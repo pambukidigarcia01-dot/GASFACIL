@@ -1,0 +1,5 @@
+.git
+.env
+*.png
+Dockerfile
+docker-compose.yml
