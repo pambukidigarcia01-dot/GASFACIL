@@ -1,0 +1,20 @@
+Options -Indexes
+
+DirectoryIndex index.php
+
+<FilesMatch "^(README\.md|\.env|composer\.json|composer\.lock|phpunit\.xml|phpunit\.xml\.dist)$">
+    Require all denied
+</FilesMatch>
+
+<FilesMatch "^\.git">
+    Require all denied
+</FilesMatch>
+
+RewriteEngine On
+RewriteRule ^(?:app|config|database|includes)(?:/|$) - [F,L]
+
+<IfModule mod_headers.c>
+    Header always set X-Content-Type-Options "nosniff"
+    Header always set X-Frame-Options "SAMEORIGIN"
+    Header always set Referrer-Policy "strict-origin-when-cross-origin"
+</IfModule>

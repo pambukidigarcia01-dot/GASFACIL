@@ -1,0 +1,63 @@
+<?php
+declare(strict_types=1);
+
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/helpers.php';
+require_once __DIR__ . '/includes/order_tracking.php';
+
+$code = strtolower(trim((string)($_GET['code'] ?? '')));
+$order = null;
+$error = '';
+$statusLabels = ['new' => 'Aguardando confirmação', 'confirmed' => 'Pedido confirmado', 'delivering' => 'Em entrega', 'completed' => 'Entregue', 'cancelled' => 'Cancelado'];
+$paymentLabels = ['paypay' => 'PayPay', 'bank' => 'Pagamento via banco', 'express' => 'Pagamento Express', 'cash' => 'Pagamento em mão', 'credit' => 'Crédito de cliente', 'pix' => 'PIX', 'card' => 'Cartão'];
+
+if ($code !== '') {
+    if (!preg_match('/^[a-f0-9]{32}$/', $code)) {
+        $error = 'O código informado não tem o formato esperado.';
+    } else {
+        try {
+            $pdo = getConnection();
+            ensureOrderTrackingSchema($pdo);
+            $order = findOrderByTrackingCode($pdo, $code);
+            if (!$order) {
+                $error = 'Não encontramos um pedido com esse código. Confira os 32 caracteres e tente novamente.';
+            }
+        } catch (Throwable $exception) {
+            error_log('Falha ao carregar página de rastreio: ' . $exception->getMessage());
+            $error = 'Não foi possível consultar o pedido agora. Tente novamente mais tarde.';
+        }
+    }
+}
+?>
+<!doctype html>
+<html lang="pt-AO">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f5f1e8">
+    <title>Rastrear pedido — GÁS FACIL</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="assets/css/style.css">
+    <link rel="stylesheet" href="assets/css/brand.css">
+    <link rel="stylesheet" href="assets/css/order-tracking.css">
+</head>
+<body class="tracking-page-body">
+<header class="tracking-header"><a class="brand" href="index.php"><span class="brand-mark" aria-hidden="true"><i></i></span><span>GÁS <span class="brand-accent">FACIL</span><small>RASTREAMENTO DE PEDIDO</small></span></a><a href="index.php#produtos">Voltar à loja</a></header>
+<main class="tracking-main">
+    <?php if (!$order): ?>
+        <section class="tracking-lookup"><p class="eyebrow">ÁREA DO CLIENTE</p><h1>Acompanhe o seu pedido</h1><p>Digite o código de rastreio que recebeu ao finalizar a compra.</p><?php if ($error !== ''): ?><div class="tracking-error" role="alert"><?= h($error) ?></div><?php endif; ?><form method="get" action="track-order.php"><label for="tracking-code-input">Código de rastreio</label><div class="tracking-lookup-row"><input id="tracking-code-input" name="code" type="text" minlength="32" maxlength="32" pattern="[a-fA-F0-9]{32}" autocomplete="off" placeholder="32 caracteres" required><button class="button button-primary" type="submit">Consultar pedido <span>→</span></button></div></form><small>O código é exclusivo do seu pedido. Guarde-o para consultar novamente.</small></section>
+    <?php else: ?>
+        <section class="tracking-order" id="tracking-order" data-tracking-code="<?= h($code) ?>" data-current-status="<?= h($order['status']) ?>">
+            <div class="tracking-title"><div><p class="eyebrow">ACOMPANHAMENTO EM TEMPO REAL</p><h1>Pedido #<?= (int)$order['id'] ?></h1><p>Código de rastreio <strong><?= h($order['tracking_code']) ?></strong></p></div><button class="copy-code-button" id="copy-tracking-code" type="button">Copiar código</button></div>
+            <div class="tracking-alert <?= $order['status'] === 'delivering' ? 'is-on-way' : '' ?>" id="tracking-alert" role="status" aria-live="polite" tabindex="-1"><?= h(trackingStatusMessage($order['status'])) ?></div>
+            <div class="tracking-grid"><section class="tracking-panel tracking-status-panel"><p class="eyebrow">ESTADO ATUAL</p><span class="tracking-status status-<?= h($order['status']) ?>" id="tracking-status"><?= h($statusLabels[$order['status']] ?? 'Indisponível') ?></span><p class="tracking-updated">Atualizado em <time id="tracking-updated"><?= h(date('d/m/Y H:i', strtotime($order['updated_at']))) ?></time></p><ol class="tracking-timeline" id="tracking-timeline"><?php foreach ($order['history'] as $event): ?><li class="<?= $event['status'] === $order['status'] ? 'is-current' : 'is-past' ?>"><span class="timeline-dot"></span><div><strong><?= h($statusLabels[$event['status']] ?? $event['status']) ?></strong><p><?= h($event['message']) ?></p><time><?= h(date('d/m/Y H:i', strtotime($event['created_at']))) ?></time></div></li><?php endforeach; ?></ol></section>
+                <aside class="tracking-panel"><div class="tracking-panel-heading"><p class="eyebrow">RESUMO DA COMPRA</p><strong><?= money((float)$order['total']) ?></strong></div><div class="tracking-items"><?php foreach ($order['items'] as $item): ?><div class="tracking-item"><span><?= (int)$item['quantity'] ?>× <?= h($item['product_name']) ?></span><strong><?= money((float)$item['line_total']) ?></strong></div><?php endforeach; ?></div><dl class="tracking-totals"><div><dt>Subtotal</dt><dd><?= money((float)$order['subtotal']) ?></dd></div><?php if ((float)$order['discount_amount'] > 0): ?><div><dt>Desconto<?= $order['coupon_code'] ? ' · ' . h($order['coupon_code']) : '' ?></dt><dd>− <?= money((float)$order['discount_amount']) ?></dd></div><?php endif; ?><?php if ((float)$order['interest_amount'] > 0): ?><div><dt>Juros (<?= h(number_format((float)$order['interest_rate'], 0)) ?>%)</dt><dd><?= money((float)$order['interest_amount']) ?></dd></div><?php endif; ?><div><dt>Pagamento</dt><dd><?= h($paymentLabels[$order['payment_method']] ?? $order['payment_method']) ?></dd></div></dl><div class="tracking-delivery"><p class="eyebrow">ENTREGA</p><strong><?= h($order['customer_name']) ?></strong><a href="tel:<?= h($order['phone']) ?>"><?= h($order['phone']) ?></a><p><?= h($order['street']) ?>, <?= h($order['street_number']) ?><?= $order['complement'] ? ' · ' . h($order['complement']) : '' ?><br><?= h($order['neighborhood']) ?>, <?= h($order['city']) ?></p><?php if ($order['notes']): ?><p><strong>Observação:</strong> <?= h($order['notes']) ?></p><?php endif; ?></div></aside></div>
+            <p class="tracking-refresh-note">Esta página verifica atualizações automaticamente. Mantenha-a aberta para receber o aviso de que o pedido está a caminho.</p>
+        </section>
+    <?php endif; ?>
+</main>
+<script src="assets/js/track-order.js?v=1" defer></script>
+</body>
+</html>
