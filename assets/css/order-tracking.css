@@ -12,3 +12,6 @@
 
 .tracking-payment-info{margin-top:14px;padding:14px 16px;border-radius:10px;background:#f3f8f1;border:1px solid #cfe0cd}
 .tracking-payment-info p:last-child{margin:6px 0 0;font-size:13px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
+
+/* Detalhes do pedido à esquerda, histórico de atividades à direita (no telemóvel o estado vem primeiro) */
+@media(min-width:701px){.tracking-grid{grid-template-columns:.9fr 1.1fr}.tracking-grid>aside.tracking-panel{order:1}.tracking-grid>.tracking-status-panel{order:2}}
