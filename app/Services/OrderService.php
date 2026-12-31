@@ -11,6 +11,7 @@ require_once __DIR__ . '/../../includes/store_rules.php';
 require_once __DIR__ . '/../../includes/order_tracking.php';
 require_once __DIR__ . '/../../includes/payment_methods.php';
 require_once __DIR__ . '/../../includes/payment_proofs.php';
+require_once __DIR__ . '/../../includes/angola_locations.php';
 
 final class OrderService
 {
@@ -25,16 +26,22 @@ final class OrderService
             $phone = substr($phone, 3);
         }
         $postalCode = trim((string)($input['postal_code'] ?? ''));
-        $street = trim((string)$input['street']);
+        $street = trim((string)($input['street'] ?? ''));
         $streetNumber = trim((string)($input['street_number'] ?? ''));
         $complement = trim((string)($input['complement'] ?? ''));
         $neighborhood = trim((string)$input['neighborhood']);
-        $city = trim((string)$input['city']);
+        $province = trim((string)($input['province'] ?? ''));
+        $municipality = trim((string)($input['municipality'] ?? ''));
+        $commune = trim((string)($input['commune'] ?? ''));
+        $city = $municipality;
         $notes = trim((string)($input['notes'] ?? ''));
         $paymentMethod = (string)$input['payment_method'];
 
         if (mb_strlen($customerName) < 2 || mb_strlen($customerName) > 120 || !preg_match('/^9\d{8}$/', $phone) || mb_strlen($postalCode) > 30) {
             throw new DomainException('Confira seu nome, celular e código postal.', 422);
+        }
+        if (!isValidAngolaLocation($province, $municipality, $commune)) {
+            throw new DomainException('Selecione a província, o município e a comuna da lista.', 422);
         }
         if (!in_array($paymentMethod, ['paypay', 'bank', 'express', 'cash', 'credit', 'pix', 'card'], true)) {
             throw new DomainException('Selecione uma forma de pagamento válida.', 422);
@@ -109,6 +116,9 @@ final class OrderService
                 'complement' => $complement ?: null,
                 'neighborhood' => $neighborhood,
                 'city' => $city,
+                'province' => $province,
+                'municipality' => $municipality,
+                'commune' => $commune,
                 'payment_method' => $paymentMethod,
                 'notes' => $notes ?: null,
                 'subtotal' => $subtotal,
@@ -142,7 +152,7 @@ final class OrderService
 
     private function validateRequiredFields(array $input): void
     {
-        foreach (['customer_name', 'phone', 'street', 'neighborhood', 'city', 'payment_method'] as $field) {
+        foreach (['customer_name', 'phone', 'neighborhood', 'province', 'municipality', 'commune', 'payment_method'] as $field) {
             if (!isset($input[$field]) || !is_string($input[$field]) || trim($input[$field]) === '') {
                 throw new DomainException('Preencha todos os campos obrigatórios.', 422);
             }

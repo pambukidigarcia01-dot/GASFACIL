@@ -23,11 +23,11 @@ final class OrderRepository
 
     public function insertOrder(PDO $pdo, array $order): int
     {
-        $statement = $pdo->prepare('INSERT INTO orders (tracking_code, customer_name, phone, postal_code, street, street_number, complement, neighborhood, city, payment_method, notes, subtotal, total, status, payment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+        $statement = $pdo->prepare('INSERT INTO orders (tracking_code, customer_name, phone, postal_code, street, street_number, complement, neighborhood, city, province, municipality, commune, payment_method, notes, subtotal, total, status, payment_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
         $statement->execute([
             $order['tracking_code'], $order['customer_name'], $order['phone'], $order['postal_code'],
             $order['street'], $order['street_number'], $order['complement'], $order['neighborhood'],
-            $order['city'], $order['payment_method'], $order['notes'], $order['subtotal'],
+            $order['city'], $order['province'], $order['municipality'], $order['commune'], $order['payment_method'], $order['notes'], $order['subtotal'],
             $order['total'], 'new', $order['payment_status'] ?? 'not_required',
         ]);
         return (int)$pdo->lastInsertId();

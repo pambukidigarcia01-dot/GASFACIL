@@ -5,6 +5,7 @@ require_once __DIR__ . '/app/bootstrap.php';
 require_once __DIR__ . '/config/database.php';
 require_once __DIR__ . '/includes/helpers.php';
 require_once __DIR__ . '/includes/payment_methods.php';
+require_once __DIR__ . '/includes/angola_locations.php';
 
 use App\Core\Session;
 
@@ -32,6 +33,7 @@ try {
     <link rel="stylesheet" href="assets/css/checkout-extras.css?v=<?= filemtime(__DIR__ . '/assets/css/checkout-extras.css') ?>">
     <link rel="stylesheet" href="assets/css/checkout-page.css?v=<?= filemtime(__DIR__ . '/assets/css/checkout-page.css') ?>">
     <link rel="stylesheet" href="assets/css/lang.css?v=<?= filemtime(__DIR__ . '/assets/css/lang.css') ?>">
+    <link rel="stylesheet" href="assets/css/searchable-select.css?v=<?= filemtime(__DIR__ . '/assets/css/searchable-select.css') ?>">
     <link rel="stylesheet" href="assets/css/site-loading.css?v=<?= filemtime(__DIR__ . '/assets/css/site-loading.css') ?>">
 </head>
 <body class="checkout-page-body">
@@ -49,7 +51,15 @@ try {
                     <div class="checkout-fields"><label class="field field-full">Nome completo<input name="customer_name" type="text" autocomplete="name" maxlength="120" placeholder="Nome do cliente" required></label><label class="field">Número de telefone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="923 000 000" required></label><label class="field">Código postal <span>(opcional)</span><input name="postal_code" type="text" autocomplete="postal-code" maxlength="30" placeholder="Se disponível"></label></div>
                 </section>
                 <section class="checkout-form-section"><div class="checkout-section-heading"><span>02</span><div><h2>Local de entrega</h2><p>Preencha o endereço onde devemos entregar o gás.</p></div></div>
-                    <div class="checkout-fields"><label class="field">Cidade<input name="city" type="text" autocomplete="address-level2" maxlength="100" placeholder="Cidade" required></label><label class="field">Bairro<input name="neighborhood" type="text" autocomplete="address-level3" maxlength="100" placeholder="Bairro" required></label><label class="field field-full">Rua ou avenida<input name="street" type="text" autocomplete="street-address" maxlength="180" placeholder="Ex.: Rua da Missão" required></label></div>
+                    <div class="checkout-fields">
+                        <div class="field ss-field" data-ss="province"><label for="ss-province">Província</label><div class="ss"><input id="ss-province" class="ss-input" type="text" autocomplete="off" placeholder="Selecione a província" role="combobox" aria-expanded="false" aria-controls="ss-province-list" required><input type="hidden" name="province"><ul translate="no" class="ss-list" id="ss-province-list" role="listbox" hidden></ul></div></div>
+                        <div class="field ss-field" data-ss="municipality"><label for="ss-municipality">Município</label><div class="ss"><input id="ss-municipality" class="ss-input" type="text" autocomplete="off" placeholder="Primeiro escolha a província" role="combobox" aria-expanded="false" aria-controls="ss-municipality-list" required disabled><input type="hidden" name="municipality"><ul translate="no" class="ss-list" id="ss-municipality-list" role="listbox" hidden></ul></div></div>
+                        <div class="field ss-field" data-ss="commune"><label for="ss-commune">Comuna</label><div class="ss"><input id="ss-commune" class="ss-input" type="text" autocomplete="off" placeholder="Primeiro escolha o município" role="combobox" aria-expanded="false" aria-controls="ss-commune-list" required disabled><input type="hidden" name="commune"><ul translate="no" class="ss-list" id="ss-commune-list" role="listbox" hidden></ul></div></div>
+                        <label class="field">Bairro<input name="neighborhood" type="text" autocomplete="address-level3" maxlength="100" placeholder="Bairro" required></label>
+                        <label class="field">Rua <span>(opcional)</span><input name="street" type="text" autocomplete="street-address" maxlength="180" placeholder="Ex.: Rua da Missão"></label>
+                        <label class="field">Nº da casa <span>(opcional)</span><input name="street_number" type="text" maxlength="20" placeholder="Nº"></label>
+                    </div>
+                    <script type="application/json" id="angola-data"><?= json_encode(['provinces' => angolaLocations()], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
                 </section>
                 <section class="checkout-form-section"><div class="checkout-section-heading"><span>03</span><div><h2>Forma de pagamento</h2><p>Selecione como pretende pagar o pedido.</p></div></div>
                     <?php if (!$paymentMethods): ?><p class="payment-none">Nenhuma forma de pagamento disponível no momento. Fale com o atendimento.</p><?php else: ?><fieldset class="payment-options"><legend class="sr-only">Forma de pagamento</legend><?php foreach ($paymentMethods as $method): ?><label class="payment-option<?= $method['code'] === 'credit' ? ' payment-option-credit' : '' ?>"><input type="radio" name="payment_method" value="<?= h($method['code']) ?>"<?= (int)$method['requires_proof'] === 1 ? ' data-requires-proof="1"' : '' ?> required><span><strong><?= h($method['label']) ?></strong><small><?= h($method['description']) ?></small></span></label><?php endforeach; ?></fieldset>
@@ -70,6 +80,7 @@ try {
     <section class="checkout-success-state" id="checkout-success-state" hidden><span class="success-check" aria-hidden="true">✓</span><p class="eyebrow">PEDIDO ENVIADO</p><h1>Recebemos o seu pedido.</h1><p id="checkout-success-message"></p><p>Guarde este código único para consultar os detalhes e o estado do pedido:</p><p class="tracking-code-display" id="tracking-code-display"></p><a class="button button-primary" id="tracking-link" href="track-order.php">Acompanhar pedido <span>→</span></a><p>O pedido já está disponível no painel Admin, aguardando confirmação da equipa.</p><a class="checkout-store-link" href="index.php">Voltar à loja</a></section>
 </main>
 <div class="checkout-page-action" id="checkout-page-action" hidden><div><span>Total estimado</span><strong id="checkout-page-sticky-total">Kz 0,00</strong></div><button class="button button-primary" type="submit" form="dedicated-checkout-form">Finalizar pedido <span>→</span></button></div>
+<script src="assets/js/searchable-select.js?v=<?= filemtime(__DIR__ . '/assets/js/searchable-select.js') ?>" defer></script>
 <script src="assets/js/site-loading.js?v=<?= filemtime(__DIR__ . '/assets/js/site-loading.js') ?>" defer></script>
 <script src="assets/js/checkout-page.js?v=<?= filemtime(__DIR__ . '/assets/js/checkout-page.js') ?>" defer></script>
 <div class="lang-switcher" translate="no" role="group" aria-label="Idioma / Language / Langue / Lokota"><button type="button" class="lang-toggle" aria-label="Idioma / Language" aria-expanded="false"><svg class="lang-globe" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M4.5 8.5h15M4.5 15.5h15"/><ellipse class="lang-meridian" cx="12" cy="12" rx="4.2" ry="9"/></svg></button><div class="lang-list"><button type="button" data-lang="pt" data-tip="Português" aria-label="Português">PT</button><button type="button" data-lang="en" data-tip="English" aria-label="English">EN</button><button type="button" data-lang="fr" data-tip="Français" aria-label="Français">FR</button><button type="button" data-lang="ln" data-tip="Lingála" aria-label="Lingála">LN</button><button type="button" data-lang="kg" data-tip="Kikongo" aria-label="Kikongo">KG</button></div></div>

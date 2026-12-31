@@ -31,3 +31,9 @@
 .proof-form label{font-size:13px;font-weight:800}.proof-form label span{font-weight:500;color:#5b6b60}
 .proof-form input[type=file]{font:500 13px 'DM Sans',Arial,sans-serif;max-width:100%}
 .proof-feedback{min-height:16px;font-size:12px;color:#3b4d42}.proof-feedback.is-error{color:#a02828;font-weight:700}
+
+.address-list{margin:8px 0 0;display:grid;gap:0;font-size:11px}
+.address-list>div{display:flex;justify-content:space-between;gap:14px;padding:6px 0;border-bottom:1px solid #eef1ec}
+.address-list>div:last-child{border-bottom:0}
+.address-list dt{color:#6c7a70}
+.address-list dd{margin:0;font-weight:700;color:#17291f;text-align:right;overflow-wrap:anywhere}

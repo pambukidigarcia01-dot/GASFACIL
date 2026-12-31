@@ -19,6 +19,13 @@ function ensureOrderTrackingSchema(PDO $pdo): void
 
     $pdo->exec("UPDATE orders SET tracking_code = LOWER(REPLACE(UUID(), '-', '')) WHERE tracking_code IS NULL OR tracking_code = ''");
     ensurePaymentProofSchema($pdo);
+    foreach (['province', 'municipality', 'commune'] as $locationColumn) {
+        $exists = $pdo->prepare("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = ?");
+        $exists->execute([$locationColumn]);
+        if ((int)$exists->fetchColumn() === 0) {
+            $pdo->exec("ALTER TABLE orders ADD COLUMN {$locationColumn} VARCHAR(100) NULL");
+        }
+    }
     $pdo->exec("CREATE TABLE IF NOT EXISTS order_status_history (id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT, order_id BIGINT UNSIGNED NOT NULL, status ENUM('new', 'confirmed', 'delivering', 'completed', 'cancelled') NOT NULL, message VARCHAR(255) NOT NULL, created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP, PRIMARY KEY (id), INDEX idx_order_status_history (order_id, created_at), CONSTRAINT fk_order_status_history_order FOREIGN KEY (order_id) REFERENCES orders(id) ON DELETE CASCADE) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
     $pdo->exec("INSERT INTO order_status_history (order_id, status, message, created_at) SELECT o.id, o.status, 'Estado atual do pedido registado.', o.updated_at FROM orders o WHERE NOT EXISTS (SELECT 1 FROM order_status_history h WHERE h.order_id = o.id)");
 }
@@ -41,7 +48,7 @@ function trackingStatusMessage(string $status): string
 
 function findOrderByTrackingCode(PDO $pdo, string $code): ?array
 {
-    $query = $pdo->prepare('SELECT o.id, o.tracking_code, o.customer_name, o.phone, o.postal_code, o.street, o.street_number, o.complement, o.neighborhood, o.city, o.payment_method, o.payment_status, o.notes, o.subtotal, o.total, o.status, o.created_at, o.updated_at, a.coupon_code, a.discount_amount, a.interest_rate, a.interest_amount FROM orders o LEFT JOIN order_adjustments a ON a.order_id = o.id WHERE o.tracking_code = ? LIMIT 1');
+    $query = $pdo->prepare('SELECT o.id, o.tracking_code, o.customer_name, o.phone, o.postal_code, o.street, o.street_number, o.complement, o.neighborhood, o.city, o.province, o.municipality, o.commune, o.payment_method, o.payment_status, o.notes, o.subtotal, o.total, o.status, o.created_at, o.updated_at, a.coupon_code, a.discount_amount, a.interest_rate, a.interest_amount FROM orders o LEFT JOIN order_adjustments a ON a.order_id = o.id WHERE o.tracking_code = ? LIMIT 1');
     $query->execute([strtolower(trim($code))]);
     $order = $query->fetch();
     if (!$order) {
