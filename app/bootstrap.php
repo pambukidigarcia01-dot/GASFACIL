@@ -15,6 +15,9 @@ spl_autoload_register(static function (string $class): void {
 
 require_once __DIR__ . '/../includes/helpers.php';
 
+// Horário de Luanda (UTC+1, sem horário de verão), também na sessão do MySQL
+date_default_timezone_set('Africa/Luanda');
+
 final class AppRuntime
 {
     public static function configureHttpHeaders(): void
