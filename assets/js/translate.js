@@ -52,6 +52,21 @@
         });
         var switcher = document.querySelector('.lang-switcher');
         var toggle = document.querySelector('.lang-toggle');
+        if (switcher && window.matchMedia) {
+            // Celular: o seletor sobe para o cabeçalho; desktop: fica flutuante na lateral
+            var mobile = window.matchMedia('(max-width: 760px)');
+            var place = function () {
+                var host = document.querySelector('.header-actions, .header-right');
+                if (mobile.matches && host) {
+                    host.insertBefore(switcher, host.querySelector('.cart-button') || host.firstChild);
+                } else if (switcher.parentNode !== document.body) {
+                    document.body.appendChild(switcher);
+                }
+                switcher.classList.remove('is-open');
+            };
+            place();
+            if (mobile.addEventListener) { mobile.addEventListener('change', place); }
+        }
         if (switcher && toggle) {
             toggle.addEventListener('click', function (event) {
                 event.stopPropagation();
