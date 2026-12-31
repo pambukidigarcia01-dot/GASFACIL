@@ -63,13 +63,32 @@
     const hideTip = () => tip.classList.remove('is-visible');
 
     /* ---------- dados ---------- */
-    const salesByDay = new Map(D.sales.map((r) => [r.d, r]));
+    // Fontes de dados: padrão (últimos 180 dias, já na página) ou período personalizado (buscado na API)
+    const base = { sales: new Map(D.sales.map((r) => [r.d, r])), products: D.products, payments: D.payments };
+    let custom = null;
+    const state = { mode: 'preset', range: 30, from: null, to: null };
+    const source = () => (state.mode === 'custom' && custom ? custom : base);
+
+    function daysBetween(fromIso, toIso) {
+        const out = [];
+        const end = parseIso(toIso);
+        for (let d = parseIso(fromIso); d <= end; d.setDate(d.getDate() + 1)) out.push(iso(d));
+        return out;
+    }
     function lastDays(n, endOffset = 0) {
         const end = parseIso(D.today);
         end.setDate(end.getDate() - endOffset);
-        const out = [];
-        for (let i = n - 1; i >= 0; i--) { const d = new Date(end); d.setDate(end.getDate() - i); out.push(iso(d)); }
-        return out;
+        const start = new Date(end);
+        start.setDate(end.getDate() - (n - 1));
+        return daysBetween(iso(start), iso(end));
+    }
+    const currentDays = () => (state.mode === 'custom' ? daysBetween(state.from, state.to) : lastDays(state.range));
+    function previousDays(days) {
+        const end = parseIso(days[0]);
+        end.setDate(end.getDate() - 1);
+        const start = new Date(end);
+        start.setDate(end.getDate() - (days.length - 1));
+        return daysBetween(iso(start), iso(end));
     }
     const sum = (arr, key) => arr.reduce((t, r) => t + (r[key] || 0), 0);
 
@@ -198,7 +217,6 @@
     }
 
     /* ---------- estado e renderização ---------- */
-    let range = 30;
     const charts = {}; // nome -> { card, body, view, chart(), table() }
 
     function register(name, chart, table) {
@@ -219,41 +237,54 @@
     }
 
     function periodData() {
-        const days = lastDays(range);
+        const days = currentDays();
         const set = new Set(days);
-        const points = days.map((d) => { const r = salesByDay.get(d); return { d, revenue: r ? r.revenue : 0, orders: r ? r.orders : 0 }; });
+        const src = source();
+        const points = days.map((d) => { const r = src.sales.get(d); return { d, revenue: r ? r.revenue : 0, orders: r ? r.orders : 0 }; });
         const products = new Map();
-        D.products.filter((r) => set.has(r.d)).forEach((r) => { const c = products.get(r.name) || { name: r.name, units: 0, revenue: 0 }; c.units += r.units; c.revenue += r.revenue; products.set(r.name, c); });
+        src.products.filter((r) => set.has(r.d)).forEach((r) => { const c = products.get(r.name) || { name: r.name, units: 0, revenue: 0 }; c.units += r.units; c.revenue += r.revenue; products.set(r.name, c); });
         const payments = new Map();
-        D.payments.filter((r) => set.has(r.d)).forEach((r) => { const c = payments.get(r.method) || { method: r.method, orders: 0, revenue: 0 }; c.orders += r.orders; c.revenue += r.revenue; payments.set(r.method, c); });
+        src.payments.filter((r) => set.has(r.d)).forEach((r) => { const c = payments.get(r.method) || { method: r.method, orders: 0, revenue: 0 }; c.orders += r.orders; c.revenue += r.revenue; payments.set(r.method, c); });
         return {
+            days,
             points,
             products: [...products.values()].sort((a, b) => b.units - a.units),
             payments: [...payments.values()].sort((a, b) => b.revenue - a.revenue),
         };
     }
 
+    // Valor principal sempre legível: abrevia números muito grandes (o texto ainda é reduzido para caber)
+    function heroMoney(n) {
+        if (n < 1e7) return kz(n);
+        if (n < 1e9) return `Kz ${nf0.format(n)}`;
+        if (n < 1e12) return `Kz ${nf2.format(n / 1e9)} mil milhões`;
+        return `Kz ${nf2.format(n / 1e12)} biliões`;
+    }
+
     function updateKpis(p) {
         const revenue = sum(p.points, 'revenue');
         const orders = sum(p.points, 'orders');
         const units = sum(p.products, 'units');
-        $('kpi-revenue').textContent = revenue >= 1e7 ? kzShort(revenue) : kz(revenue);
+        const heroEl = $('kpi-revenue');
+        heroEl.textContent = heroMoney(revenue);
+        heroEl.title = kz(revenue);
         $('kpi-orders').textContent = nf0.format(orders);
         $('kpi-ticket').textContent = orders ? kz(revenue / orders) : '—';
         $('kpi-units').textContent = nf0.format(units);
-        $('dash-range-text').textContent = `Últimos ${range} dias · até ${shortDate(D.today)}`;
+        const n = p.days.length;
+        $('dash-range-text').textContent = state.mode === 'custom'
+            ? `De ${shortDate(p.days[0])}/${parseIso(p.days[0]).getFullYear()} a ${shortDate(p.days[n - 1])}/${parseIso(p.days[n - 1]).getFullYear()} · ${n} ${n === 1 ? 'dia' : 'dias'}`
+            : `Últimos ${n} dias · até ${shortDate(D.today)}`;
         const deltaEl = $('kpi-revenue-delta');
         deltaEl.replaceChildren();
-        if (range * 2 <= 180) {
-            const prev = sum(lastDays(range, range).map((d) => salesByDay.get(d) || { revenue: 0 }), 'revenue');
-            if (prev > 0) {
-                const pct = ((revenue - prev) / prev) * 100;
-                const dir = pct >= 0 ? 'up' : 'down';
-                deltaEl.appendChild(htmlEl('i', dir, pct >= 0 ? '▲' : '▼'));
-                deltaEl.appendChild(document.createTextNode(`${pct >= 0 ? '+' : '−'}${nf1.format(Math.abs(pct))}% vs. ${range} dias anteriores (${kzShort(prev)})`));
-            } else {
-                deltaEl.textContent = 'Sem período anterior para comparar';
-            }
+        const prevDays = previousDays(p.days);
+        const prev = sum(prevDays.map((d) => source().sales.get(d) || { revenue: 0 }), 'revenue');
+        if (prev > 0) {
+            const pct = ((revenue - prev) / prev) * 100;
+            deltaEl.appendChild(htmlEl('i', pct >= 0 ? 'up' : 'down', pct >= 0 ? '▲' : '▼'));
+            deltaEl.appendChild(document.createTextNode(`${pct >= 0 ? '+' : '−'}${nf1.format(Math.abs(pct))}% vs. ${n} ${n === 1 ? 'dia anterior' : 'dias anteriores'} (${kzShort(prev)})`));
+        } else {
+            deltaEl.textContent = 'Sem período anterior para comparar';
         }
     }
 
@@ -302,31 +333,113 @@
         () => ({ head: ['Produto', 'Saldo', 'Mínimo', 'Situação'], rows: D.stock.map((s) => [s.name, nf0.format(s.quantity), nf0.format(s.min), s.quantity <= s.min ? 'Repor' : 'Suficiente']) }));
 
     /* ---------- interação ---------- */
-    document.querySelectorAll('.dash-range button').forEach((button) => {
-        button.addEventListener('click', () => {
-            range = Number(button.dataset.range);
-            document.querySelectorAll('.dash-range button').forEach((b) => { const on = b === button; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
-            const loading = window.AdminLoading;
-            if (loading) loading.start();
-            Object.values(charts).forEach((c) => c.body.classList.add('is-loading'));
-            requestAnimationFrame(() => {
+    const rangeButtons = Array.from(document.querySelectorAll('.dash-range button'));
+    const customForm = $('dash-custom');
+    const customMsg = $('dash-custom-msg');
+    const fromInput = $('dash-from');
+    const toInput = $('dash-to');
+
+    function markRange(activeButton) {
+        rangeButtons.forEach((b) => { const on = b === activeButton; b.classList.toggle('is-active', on); b.setAttribute('aria-pressed', on ? 'true' : 'false'); });
+    }
+    function withLoading(work) {
+        const loading = window.AdminLoading;
+        if (loading) loading.start();
+        Object.values(charts).forEach((c) => c.body.classList.add('is-loading'));
+        return Promise.resolve(work()).finally(() => {
+            Object.values(charts).forEach((c) => c.body.classList.remove('is-loading'));
+            if (loading) loading.stop();
+        });
+    }
+    const nextFrame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+
+    async function applyCustom(from, to) {
+        customMsg.textContent = '';
+        if (!from || !to) { customMsg.textContent = 'Escolha as duas datas.'; return; }
+        if (from > to) { customMsg.textContent = 'A data inicial deve ser anterior à final.'; return; }
+        if (to > D.today) { customMsg.textContent = 'A data final não pode estar no futuro.'; return; }
+        if (daysBetween(from, to).length > 366) { customMsg.textContent = 'Escolha um período de até 366 dias.'; return; }
+        await withLoading(async () => {
+            try {
+                const response = await fetch(`../api/admin-dashboard.php?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
+                const result = await response.json().catch(() => ({}));
+                if (!response.ok || !result.success) { customMsg.textContent = result.message || 'Não foi possível carregar o período.'; return; }
+                custom = { sales: new Map(result.sales.map((r) => [r.d, r])), products: result.products, payments: result.payments };
+                state.mode = 'custom'; state.from = from; state.to = to;
+                markRange(rangeButtons.find((b) => b.dataset.range === 'custom'));
+                await nextFrame();
                 renderAll();
-                Object.values(charts).forEach((c) => c.body.classList.remove('is-loading'));
-                if (loading) loading.stop();
-            });
+            } catch {
+                customMsg.textContent = 'Falha de conexão. Tente novamente.';
+            }
+        });
+    }
+
+    rangeButtons.forEach((button) => {
+        button.addEventListener('click', () => {
+            if (button.dataset.range === 'custom') {
+                const open = customForm.hidden;
+                customForm.hidden = !open;
+                button.setAttribute('aria-expanded', open ? 'true' : 'false');
+                if (open && !fromInput.value) {
+                    const days = lastDays(30);
+                    fromInput.value = days[0]; toInput.value = days[days.length - 1];
+                }
+                if (open) fromInput.focus();
+                return;
+            }
+            customForm.hidden = true;
+            state.mode = 'preset'; state.range = Number(button.dataset.range);
+            markRange(button);
+            withLoading(async () => { await nextFrame(); renderAll(); });
         });
     });
+
+    if (customForm) {
+        fromInput.max = D.today; toInput.max = D.today;
+        customForm.addEventListener('submit', (event) => { event.preventDefault(); applyCustom(fromInput.value, toInput.value); });
+        customForm.querySelectorAll('[data-shortcut]').forEach((button) => {
+            button.addEventListener('click', () => {
+                const today = parseIso(D.today);
+                let from; let to = new Date(today);
+                if (button.dataset.shortcut === 'month') from = new Date(today.getFullYear(), today.getMonth(), 1);
+                else if (button.dataset.shortcut === 'lastmonth') { from = new Date(today.getFullYear(), today.getMonth() - 1, 1); to = new Date(today.getFullYear(), today.getMonth(), 0); }
+                else from = new Date(today.getFullYear(), 0, 1);
+                fromInput.value = iso(from); toInput.value = iso(to);
+                applyCustom(fromInput.value, toInput.value);
+            });
+        });
+    }
+
+    /* ---------- ajuste automático do tamanho dos números ---------- */
+    const FIT_SELECTOR = '.dash-hero-value, .dash-tile strong, .dash-now .stat-card strong';
+    function fit(el) {
+        el.style.fontSize = '';
+        const max = parseFloat(getComputedStyle(el).fontSize);
+        let size = max;
+        while (el.scrollWidth > el.clientWidth + 1 && size > 13) { size -= 1; el.style.fontSize = `${size}px`; }
+    }
+    function fitAll() { document.querySelectorAll(FIT_SELECTOR).forEach(fit); }
+    if (window.MutationObserver) {
+        const observer = new MutationObserver((mutations) => {
+            const targets = new Set();
+            mutations.forEach((m) => { const el = (m.target.nodeType === 3 ? m.target.parentElement : m.target).closest(FIT_SELECTOR); if (el) targets.add(el); });
+            targets.forEach(fit);
+        });
+        document.querySelectorAll(FIT_SELECTOR).forEach((el) => observer.observe(el, { childList: true, characterData: true, subtree: true }));
+    }
 
     function drawStatic() { ['stock', 'status'].forEach((k) => charts[k] && draw(charts[k])); }
     renderAll();
     drawStatic();
+    fitAll();
 
     // Redesenha quando a aba do dashboard fica visível ou a largura muda (o SVG mede o contêiner)
-    document.addEventListener('admin:tabchange', (event) => { if (event.detail.tab === 'dashboard') { renderAll(); drawStatic(); } });
+    document.addEventListener('admin:tabchange', (event) => { if (event.detail.tab === 'dashboard') { renderAll(); drawStatic(); fitAll(); } });
     let lastWidth = window.innerWidth;
     window.addEventListener('resize', () => {
         if (window.innerWidth === lastWidth) return;
         lastWidth = window.innerWidth;
-        if (charts.sales && document.getElementById('dashboard').classList.contains('is-active')) draw(charts.sales);
+        if (charts.sales && document.getElementById('dashboard').classList.contains('is-active')) { draw(charts.sales); fitAll(); }
     });
 })();

@@ -136,3 +136,17 @@ body.is-booting::after{content:"Carregando dados…";position:fixed;top:74px;lef
 /* Placeholder dos gráficos enquanto os dados são desenhados */
 .dash-body .dash-loading{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:12px;color:var(--muted-2)}
 .dash-body .dash-loading::before{content:"";width:14px;height:14px;border-radius:50%;border:2px solid #cdd5cb;border-top-color:var(--green);animation:adminSpin .7s linear infinite}
+
+/* Período personalizado e números que se ajustam ao cartão */
+.dash-custom{display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px;margin:0 0 14px;padding:14px 16px;background:#fff;border:1px solid var(--hair);border-radius:12px}
+.dash-custom[hidden]{display:none}
+.dash-custom label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--ink-2)}
+.dash-custom input[type=date]{border:1px solid #dfe4dc;border-radius:7px;padding:8px 10px;font:600 12px 'DM Sans',Arial,sans-serif;color:var(--ink);background:#fff}
+.dash-custom input[type=date]:focus{outline:2px solid var(--green);outline-offset:1px}
+.dash-custom-shortcuts{display:inline-flex;gap:6px;flex-wrap:wrap}
+.dash-chip{border:1px solid var(--hair);background:#f7f9f6;color:var(--ink-2);border-radius:999px;padding:7px 11px;font:700 11px/1 'DM Sans',Arial,sans-serif;cursor:pointer}
+.dash-chip:hover{background:#eef2ec}
+.dash-custom-msg{flex-basis:100%;min-height:0;font-size:12px;font-weight:700;color:var(--crit)}
+.dash-custom-msg:empty{display:none}
+.dash-hero-value,.dash-tile strong,.dash-now .stat-card strong{display:block;max-width:100%;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
+.dash-hero-value{font-size:clamp(30px,3.3vw,40px)}
