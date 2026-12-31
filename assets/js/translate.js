@@ -2,10 +2,10 @@
    O Google só é carregado quando o visitante escolhe outro idioma além do português. */
 (function () {
     'use strict';
-    var LANGS = ['pt', 'en', 'fr', 'ln'];
+    var LANGS = ['pt', 'en', 'fr', 'ln', 'kg'];
 
     function currentLang() {
-        var match = document.cookie.match(/(?:^|;\s*)googtrans=\/pt\/(en|fr|ln)/);
+        var match = document.cookie.match(/(?:^|;\s*)googtrans=\/pt\/(en|fr|ln|kg)/);
         return match ? match[1] : 'pt';
     }
 
@@ -39,7 +39,7 @@
     window.googleTranslateElementInit = function () {
         new google.translate.TranslateElement({
             pageLanguage: 'pt',
-            includedLanguages: 'pt,en,fr,ln',
+            includedLanguages: 'pt,en,fr,ln,kg',
             autoDisplay: false
         }, 'google_translate_element');
     };
