@@ -8,6 +8,8 @@
     const list = document.getElementById('qs-results');
     const clear = document.getElementById('qs-clear');
     const status = document.getElementById('qs-status');
+    const hint = document.getElementById('qs-hint');
+    const opener = document.getElementById('open-search');
 
     const norm = (text) => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
     const money = (n) => `Kz ${new Intl.NumberFormat('pt-AO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(n)}`;
@@ -43,9 +45,21 @@
         if (rows[active]) rows[active].scrollIntoView({ block: 'nearest' });
     }
 
+    function openModal() {
+        box.hidden = false;
+        document.body.classList.add('qs-open');
+        input.focus();
+        input.select();
+        render();
+    }
+    function closeModal() {
+        box.hidden = true;
+        document.body.classList.remove('qs-open');
+        if (opener) opener.focus();
+    }
     function close() {
         list.hidden = true;
-        input.setAttribute('aria-expanded', 'false');
+        hint.hidden = !!input.value;
     }
 
     function addItem(item, row) {
@@ -92,33 +106,34 @@
             list.appendChild(row);
         });
         list.hidden = false;
-        input.setAttribute('aria-expanded', 'true');
+        hint.hidden = true;
         status.textContent = shown.length ? `${shown.length} resultado(s)` : 'Sem resultados';
         if (shown.length) setActive(0);
     }
 
     function goTo(item) {
-        close();
+        closeModal();
         item.card.scrollIntoView({ behavior: 'smooth', block: 'center' });
         item.card.classList.add('qs-highlight');
         window.setTimeout(() => item.card.classList.remove('qs-highlight'), 2200);
     }
 
     input.addEventListener('input', render);
-    input.addEventListener('focus', () => { if (input.value) render(); });
-    input.addEventListener('keydown', (event) => {
-        if (event.key === 'ArrowDown') { event.preventDefault(); if (list.hidden) render(); else setActive(active + 1); }
+        input.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown') { event.preventDefault(); setActive(active + 1); }
         else if (event.key === 'ArrowUp') { event.preventDefault(); setActive(active - 1); }
         else if (event.key === 'Enter') {
             event.preventDefault();
             const rows = list.querySelectorAll('.qs-item');
             if (shown[active]) addItem(shown[active], rows[active]);
-        } else if (event.key === 'Escape') { close(); }
+        }
     });
     clear.addEventListener('click', () => { input.value = ''; render(); input.focus(); });
-    document.addEventListener('click', (event) => { if (!box.contains(event.target)) close(); });
+    if (opener) opener.addEventListener('click', openModal);
+    box.querySelectorAll('[data-qs-close]').forEach((n) => n.addEventListener('click', closeModal));
     document.addEventListener('keydown', (event) => {
         const tag = (event.target.tagName || '').toLowerCase();
-        if (event.key === '/' && !['input', 'textarea', 'select'].includes(tag)) { event.preventDefault(); input.focus(); input.select(); }
+        if (event.key === 'Escape' && !box.hidden) { closeModal(); return; }
+        if (event.key === '/' && box.hidden && !['input', 'textarea', 'select'].includes(tag)) { event.preventDefault(); openModal(); }
     });
 })();
