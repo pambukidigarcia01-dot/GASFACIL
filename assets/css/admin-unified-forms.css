@@ -12,3 +12,6 @@
 
 .route-card-head form{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .route-card-head form input[name=route_notes]{flex:1 1 220px;min-width:0;border:1px solid #dfe4dc;border-radius:6px;background:#fff;padding:9px;font-size:11px;outline:none}
+
+.product-create-form .field-wide{grid-column:1 / -1}
+.product-create-form input[type=color]{height:38px;padding:3px;cursor:pointer}

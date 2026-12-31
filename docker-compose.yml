@@ -61,6 +61,7 @@ configs:
           weight VARCHAR(30) NOT NULL,
           price DECIMAL(10, 2) NOT NULL,
           badge VARCHAR(60) NOT NULL DEFAULT 'Qualidade garantida',
+          color_hex CHAR(7) NULL,
           icon VARCHAR(20) NOT NULL DEFAULT '🔥',
           active TINYINT(1) NOT NULL DEFAULT 1,
           sort_order SMALLINT NOT NULL DEFAULT 0,
