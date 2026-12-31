@@ -19,10 +19,10 @@ $checkoutCsrf = Session::token('checkout_csrf');
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="assets/css/style.css">
-    <link rel="stylesheet" href="assets/css/brand.css">
-    <link rel="stylesheet" href="assets/css/checkout-extras.css">
-    <link rel="stylesheet" href="assets/css/checkout-page.css">
+    <link rel="stylesheet" href="assets/css/style.css?v=<?= filemtime(__DIR__ . '/assets/css/style.css') ?>">
+    <link rel="stylesheet" href="assets/css/brand.css?v=<?= filemtime(__DIR__ . '/assets/css/brand.css') ?>">
+    <link rel="stylesheet" href="assets/css/checkout-extras.css?v=<?= filemtime(__DIR__ . '/assets/css/checkout-extras.css') ?>">
+    <link rel="stylesheet" href="assets/css/checkout-page.css?v=<?= filemtime(__DIR__ . '/assets/css/checkout-page.css') ?>">
 </head>
 <body class="checkout-page-body">
 <header class="checkout-page-header">

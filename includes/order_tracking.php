@@ -49,6 +49,10 @@ function findOrderByTrackingCode(PDO $pdo, string $code): ?array
     $items->execute([(int)$order['id']]);
     $order['items'] = $items->fetchAll();
 
+    $route = $pdo->prepare('SELECT r.route_name, r.route_date, r.notes FROM delivery_route_orders ro JOIN delivery_routes r ON r.id = ro.route_id WHERE ro.order_id = ? LIMIT 1');
+    $route->execute([(int)$order['id']]);
+    $order['route'] = $route->fetch() ?: null;
+
     $history = $pdo->prepare('SELECT status, message, created_at FROM order_status_history WHERE order_id = ? ORDER BY created_at, id');
     $history->execute([(int)$order['id']]);
     $order['history'] = $history->fetchAll();

@@ -40,9 +40,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Entrar no Admin — GÁS FACIL</title>
-    <link rel="stylesheet" href="../assets/css/admin.css">
-    <link rel="stylesheet" href="../assets/css/admin-extras.css">
-    <link rel="stylesheet" href="../assets/css/brand.css">
+    <link rel="stylesheet" href="../assets/css/admin.css?v=<?= filemtime(__DIR__ . '/../assets/css/admin.css') ?>">
+    <link rel="stylesheet" href="../assets/css/admin-extras.css?v=<?= filemtime(__DIR__ . '/../assets/css/admin-extras.css') ?>">
+    <link rel="stylesheet" href="../assets/css/brand.css?v=<?= filemtime(__DIR__ . '/../assets/css/brand.css') ?>">
 </head>
 <body class="admin-login-page">
     <main class="login-card">
