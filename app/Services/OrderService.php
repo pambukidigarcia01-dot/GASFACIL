@@ -25,7 +25,7 @@ final class OrderService
         }
         $postalCode = trim((string)($input['postal_code'] ?? ''));
         $street = trim((string)$input['street']);
-        $streetNumber = trim((string)$input['street_number']);
+        $streetNumber = trim((string)($input['street_number'] ?? ''));
         $complement = trim((string)($input['complement'] ?? ''));
         $neighborhood = trim((string)$input['neighborhood']);
         $city = trim((string)$input['city']);
@@ -140,7 +140,7 @@ final class OrderService
 
     private function validateRequiredFields(array $input): void
     {
-        foreach (['customer_name', 'phone', 'street', 'street_number', 'neighborhood', 'city', 'payment_method'] as $field) {
+        foreach (['customer_name', 'phone', 'street', 'neighborhood', 'city', 'payment_method'] as $field) {
             if (!isset($input[$field]) || !is_string($input[$field]) || trim($input[$field]) === '') {
                 throw new DomainException('Preencha todos os campos obrigatórios.', 422);
             }
