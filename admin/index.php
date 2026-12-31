@@ -5,11 +5,13 @@ require_once __DIR__ . '/../includes/admin_auth.php';
 require_once __DIR__ . '/../includes/admin_operations.php';
 require_once __DIR__ . '/../includes/order_tracking.php';
 require_once __DIR__ . '/../includes/catalog.php';
+require_once __DIR__ . '/../includes/payment_methods.php';
 requireAdmin();
 
 $pdo = getConnection();
 ensureOrderTrackingSchema($pdo);
 ensureProductColorColumn($pdo);
+ensurePaymentMethodsTable($pdo);
 $reorderColumnCheck = $pdo->prepare("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'product_inventory' AND column_name = 'reorder_level'");
 $reorderColumnCheck->execute();
 if ((int)$reorderColumnCheck->fetchColumn() === 0) {
@@ -54,6 +56,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                 }
                 $pdo->commit();
                 $notice = 'Preços atualizados com sucesso.';
+            } elseif ($action === 'save_payment_methods') {
+                savePaymentMethods($pdo, (array)($_POST['pm'] ?? []));
+                $notice = 'Formas de pagamento atualizadas. As alterações já valem na loja.';
             } elseif ($action === 'create_product') {
                 $notice = createProduct($pdo, $_POST);
             } elseif ($action === 'update_product') {
@@ -230,10 +235,10 @@ $paymentLabels = ['paypay' => 'PayPay', 'bank' => 'Pagamento via banco', 'expres
 $stockReasonLabels = ['restock' => 'Reposição', 'adjustment' => 'Ajuste', 'sale' => 'Venda', 'sale_reversal' => 'Estorno de venda'];
 
 // ---------- Dashboard ----------
-$validTabs = ['dashboard', 'pedidos', 'estoque', 'catalogo', 'clientes', 'cupons', 'frota'];
+$validTabs = ['dashboard', 'pedidos', 'estoque', 'catalogo', 'clientes', 'cupons', 'pagamentos', 'frota'];
 $requestedTab = (string)($_POST['tab'] ?? $_GET['tab'] ?? '');
 $activeTab = in_array($requestedTab, $validTabs, true) ? $requestedTab : 'dashboard';
-$tabTitles = ['dashboard' => 'Visão geral', 'pedidos' => 'Pedidos', 'estoque' => 'Estoque', 'catalogo' => 'Catálogo', 'clientes' => 'Clientes', 'cupons' => 'Cupons', 'frota' => 'Frota e rotas'];
+$tabTitles = ['dashboard' => 'Visão geral', 'pedidos' => 'Pedidos', 'estoque' => 'Estoque', 'catalogo' => 'Catálogo', 'clientes' => 'Clientes', 'cupons' => 'Cupons', 'pagamentos' => 'Pagamentos', 'frota' => 'Frota e rotas'];
 
 $dashSince = (new DateTimeImmutable('today'))->modify('-179 days')->format('Y-m-d');
 $dashSalesQuery = $pdo->prepare('SELECT DATE(os.realized_at) AS d, COUNT(*) AS orders, COALESCE(SUM(o.total), 0) AS revenue FROM order_sales os JOIN orders o ON o.id = os.order_id WHERE os.reversed_at IS NULL AND os.realized_at >= ? GROUP BY DATE(os.realized_at) ORDER BY d');
@@ -277,9 +282,11 @@ $navIcons = [
     'catalogo' => '<path d="M3 12V3h9l9 9-9 9z"/><circle cx="7.5" cy="7.5" r="1.2"/>',
     'clientes' => '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.2-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 010 7M18 14.8c2 .6 3.2 2.3 3.5 5.2"/>',
     'cupons' => '<path d="M4 7h16v3a2 2 0 000 4v3H4v-3a2 2 0 000-4z"/><path d="M14 7v10"/>',
+    'pagamentos' => '<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 10h19M6.5 15h4"/>',
     'frota' => '<path d="M2 6h12v10H2zM14 10h4l4 3v3h-8z"/><circle cx="6" cy="18" r="1.8"/><circle cx="17" cy="18" r="1.8"/>',
 ];
 $navBadges = ['pedidos' => (int)$stats['new_orders'], 'estoque' => (int)$stats['low_stock']];
+$paymentMethodRows = getPaymentMethods($pdo);
 $tabClass = static fn(string $tab): string => $tab === $GLOBALS['activeTab'] ? ' is-active' : '';
 ?>
 <!doctype html>
@@ -362,6 +369,14 @@ $tabClass = static fn(string $tab): string => $tab === $GLOBALS['activeTab'] ? '
     <section class="admin-panel admin-tab<?= $tabClass('cupons') ?>" id="cupons" data-tab="cupons"><div class="panel-heading"><div><p class="admin-kicker">PROMOÇÕES</p><h2>Cupons de desconto</h2><p class="muted">Crie códigos percentuais ou de valor fixo, com limite e validade opcionais.</p></div></div>
         <form method="post" class="admin-form-grid"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="create_coupon"><label>Código<input name="code" maxlength="40" pattern="[A-Za-z0-9_-]{3,40}" placeholder="BEMVINDO" required></label><label>Desconto<select name="discount_type"><option value="percent">Percentual (%)</option><option value="fixed">Valor fixo (Kz)</option></select></label><label>Valor<input name="discount_value" type="number" min="0.01" max="10000000" step="0.01" required></label><label>Compra mínima (Kz)<input name="min_subtotal" type="number" min="0" step="0.01" value="0"></label><label>Limite de usos<input name="max_uses" type="number" min="1" placeholder="Sem limite"></label><label>Válido a partir de<input name="valid_from" type="datetime-local"></label><label>Válido até<input name="valid_until" type="datetime-local"></label><button class="admin-button" type="submit">Criar cupom <span>+</span></button></form>
         <?php if ($coupons): ?><div class="coupon-list"><?php foreach ($coupons as $coupon): ?><article class="coupon-row"><div><strong><?= h($coupon['code']) ?></strong><small><?= $coupon['discount_type'] === 'percent' ? h(number_format((float)$coupon['discount_value'], 2, ',', '.') . '%') : money((float)$coupon['discount_value']) ?> · <?= (int)$coupon['used_count'] ?><?= $coupon['max_uses'] !== null ? ' / ' . (int)$coupon['max_uses'] : '' ?> usos<?= $coupon['valid_until'] ? ' · até ' . h(date('d/m/Y', strtotime($coupon['valid_until']))) : '' ?></small></div><form method="post"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="toggle_coupon"><input type="hidden" name="coupon_id" value="<?= (int)$coupon['id'] ?>"><button class="small-button" type="submit"><?= $coupon['active'] ? 'Pausar' : 'Ativar' ?></button></form></article><?php endforeach; ?></div><?php endif; ?>
+    </section>
+    <section class="admin-panel admin-tab<?= $tabClass('pagamentos') ?>" id="pagamentos" data-tab="pagamentos"><div class="panel-heading"><div><p class="admin-kicker">LOJA</p><h2>Formas de pagamento</h2><p class="muted">Ative ou desative cada forma e escreva os detalhes (IBAN, número, instruções). O cliente vê os detalhes ao escolher a forma de pagamento.</p></div></div>
+        <form method="post" class="payment-admin-form"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="save_payment_methods"><div class="payment-admin-list">
+            <?php foreach ($paymentMethodRows as $pm): $code = (string)$pm['code']; ?><article class="payment-admin-card<?= (int)$pm['enabled'] === 1 ? '' : ' is-off' ?>">
+                <header><div><strong><?= h((string)$pm['label']) ?></strong><small>código: <?= h($code) ?></small></div><label class="switch"><input type="checkbox" name="pm[<?= h($code) ?>][enabled]" value="1"<?= (int)$pm['enabled'] === 1 ? ' checked' : '' ?>><span class="switch-track" aria-hidden="true"></span><span class="switch-text"><?= (int)$pm['enabled'] === 1 ? 'Disponível' : 'Desativada' ?></span></label></header>
+                <div class="payment-admin-fields"><label>Nome exibido<input name="pm[<?= h($code) ?>][label]" maxlength="60" value="<?= h((string)$pm['label']) ?>" required></label><label>Descrição curta<input name="pm[<?= h($code) ?>][description]" maxlength="160" value="<?= h((string)$pm['description']) ?>"></label><label class="field-wide">Detalhes para o cliente <span>(IBAN, titular, número de telefone, instruções…)</span><textarea name="pm[<?= h($code) ?>][details]" rows="4" maxlength="2000" placeholder="Ex.: Banco BAI · IBAN AO06 0000 0000 0000 0000 0 · Titular: Nome. Envie o comprovativo no WhatsApp."><?= h((string)($pm['details'] ?? '')) ?></textarea></label></div>
+            </article><?php endforeach; ?>
+        </div><button class="admin-button" type="submit">Salvar formas de pagamento <span>✓</span></button></form>
     </section>
     <section class="admin-panel admin-tab<?= $tabClass('frota') ?>" id="frota" data-tab="frota"><div class="panel-heading"><div><p class="admin-kicker">ENTREGAS</p><h2>Frota e rotas</h2><p class="muted">Cadastre veículos e organize os pedidos em rotas com data e motorista.</p></div></div>
         <div class="fleet-forms"><form method="post" class="admin-form-grid"><input type="hidden" name="csrf_token" value="<?= h($csrfToken) ?>"><input type="hidden" name="action" value="add_vehicle"><h3>Cadastrar veículo</h3><label>Matrícula<input name="plate" maxlength="20" required></label><label>Modelo<input name="model" maxlength="100" required></label><label>Motorista<input name="driver_name" maxlength="120" required></label><label>Telefone do motorista<input name="driver_phone" type="tel" maxlength="20" required></label><button class="admin-button" type="submit">Adicionar à frota <span>+</span></button></form>

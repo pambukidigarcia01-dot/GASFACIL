@@ -91,7 +91,12 @@
         phoneInput.value = prefix + localNumber.replace(/^(\d{3})(\d{0,3})(\d{0,3})$/, (_, first, second, third) => [first, second, third].filter(Boolean).join(' '));
     });
 
-    form.elements.payment_method.forEach((radio) => radio.addEventListener('change', renderSummary));
+    const paymentRadios = form.elements.payment_method ? Array.from(form.querySelectorAll('input[name="payment_method"]')) : [];
+    function showPaymentDetails() {
+        const chosen = form.elements.payment_method.value;
+        document.querySelectorAll('[data-payment-details]').forEach((box) => { box.hidden = box.dataset.paymentDetails !== chosen; });
+    }
+    paymentRadios.forEach((radio) => radio.addEventListener('change', () => { renderSummary(); showPaymentDetails(); }));
 
     document.getElementById('checkout-apply-coupon').addEventListener('click', async () => {
         const code = couponInput.value.trim();

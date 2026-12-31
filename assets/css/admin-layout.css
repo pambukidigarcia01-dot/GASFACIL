@@ -150,3 +150,26 @@ body.is-booting::after{content:"Em Processamento...";position:fixed;top:50%;left
 .dash-custom-msg:empty{display:none}
 .dash-hero-value,.dash-tile strong,.dash-now .stat-card strong{display:block;max-width:100%;white-space:nowrap;overflow:hidden;font-variant-numeric:tabular-nums}
 .dash-hero-value{font-size:clamp(22px,2.2vw,28px)}
+
+/* Formas de pagamento */
+.payment-admin-list{display:grid;gap:14px;margin-bottom:18px}
+.payment-admin-card{border:1px solid var(--hair);border-radius:14px;background:#fff;padding:16px 18px;transition:opacity .15s,background .15s}
+.payment-admin-card.is-off{background:#f6f7f4}
+.payment-admin-card.is-off .payment-admin-fields{opacity:.6}
+.payment-admin-card header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px}
+.payment-admin-card header strong{display:block;font-size:15px}
+.payment-admin-card header small{color:var(--muted-2);font-size:11px}
+.payment-admin-fields{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.payment-admin-fields label{display:grid;gap:5px;font-size:11px;font-weight:700;color:var(--ink-2)}
+.payment-admin-fields label span{font-weight:500;color:var(--muted-2)}
+.payment-admin-fields .field-wide{grid-column:1/-1}
+.payment-admin-fields input,.payment-admin-fields textarea{border:1px solid #dfe4dc;border-radius:8px;padding:10px 12px;font:500 13px 'DM Sans',Arial,sans-serif;color:var(--ink);background:#fff;resize:vertical}
+.payment-admin-fields input:focus,.payment-admin-fields textarea:focus{outline:2px solid var(--green);outline-offset:1px}
+.switch{display:inline-flex;align-items:center;gap:9px;cursor:pointer;font-size:12px;font-weight:800}
+.switch input{position:absolute;opacity:0;width:0;height:0}
+.switch-track{position:relative;width:42px;height:24px;border-radius:999px;background:#c9d0c6;transition:background .15s}
+.switch-track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0003;transition:transform .15s}
+.switch input:checked+.switch-track{background:var(--green)}
+.switch input:checked+.switch-track::after{transform:translateX(18px)}
+.switch input:focus-visible+.switch-track{outline:2px solid var(--green);outline-offset:2px}
+@media(max-width:700px){.payment-admin-fields{grid-template-columns:1fr}}

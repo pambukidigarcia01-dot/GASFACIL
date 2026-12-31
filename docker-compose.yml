@@ -322,5 +322,22 @@ configs:
       INSERT IGNORE INTO product_inventory (product_id, quantity, reorder_level)
       SELECT id, 0, 5 FROM products;
 
+      CREATE TABLE IF NOT EXISTS payment_methods (
+          code VARCHAR(20) NOT NULL PRIMARY KEY,
+          label VARCHAR(60) NOT NULL,
+          description VARCHAR(160) NOT NULL DEFAULT '',
+          details TEXT NULL,
+          enabled TINYINT(1) NOT NULL DEFAULT 1,
+          sort_order SMALLINT NOT NULL DEFAULT 0,
+          updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+      ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+      INSERT IGNORE INTO payment_methods (code, label, description, enabled, sort_order) VALUES
+      ('paypay', 'PayPay', 'Pagamento via PayPay', 1, 1),
+      ('bank', 'Via banco', 'Transferência bancária', 1, 2),
+      ('express', 'Express', 'Pagamento Express', 1, 3),
+      ('cash', 'Em mão', 'Pagamento na entrega', 1, 4),
+      ('credit', 'Crédito de cliente', 'Disponível após 10 compras e 200 pontos · juros de 5%', 1, 5);
+
 volumes:
   db_data:

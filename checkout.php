@@ -2,11 +2,19 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/app/bootstrap.php';
+require_once __DIR__ . '/config/database.php';
+require_once __DIR__ . '/includes/helpers.php';
+require_once __DIR__ . '/includes/payment_methods.php';
 
 use App\Core\Session;
 
 Session::start('gasfacil_checkout');
 $checkoutCsrf = Session::token('checkout_csrf');
+try {
+    $paymentMethods = getPaymentMethods(getConnection(), true);
+} catch (Throwable $exception) {
+    $paymentMethods = [];
+}
 ?>
 <!doctype html>
 <html lang="pt-AO">
@@ -43,7 +51,8 @@ $checkoutCsrf = Session::token('checkout_csrf');
                     <div class="checkout-fields"><label class="field field-full">Rua ou avenida<input name="street" type="text" autocomplete="street-address" maxlength="180" placeholder="Ex.: Rua da Missão" required></label><label class="field">Número<input name="street_number" type="text" maxlength="20" placeholder="Nº" required></label><label class="field">Complemento <span>(opcional)</span><input name="complement" type="text" maxlength="100" placeholder="Bloco, casa..."></label><label class="field">Bairro<input name="neighborhood" type="text" maxlength="100" placeholder="Bairro" required></label><label class="field">Cidade<input name="city" type="text" maxlength="100" placeholder="Cidade" required></label></div>
                 </section>
                 <section class="checkout-form-section"><div class="checkout-section-heading"><span>03</span><div><h2>Forma de pagamento</h2><p>Selecione como pretende pagar o pedido.</p></div></div>
-                    <fieldset class="payment-options"><legend class="sr-only">Forma de pagamento</legend><label class="payment-option"><input type="radio" name="payment_method" value="paypay" required><span><strong>PayPay</strong><small>Pagamento via PayPay</small></span></label><label class="payment-option"><input type="radio" name="payment_method" value="bank" required><span><strong>Via banco</strong><small>Transferência bancária</small></span></label><label class="payment-option"><input type="radio" name="payment_method" value="express" required><span><strong>Express</strong><small>Pagamento Express</small></span></label><label class="payment-option"><input type="radio" name="payment_method" value="cash" required><span><strong>Em mão</strong><small>Pagamento na entrega</small></span></label><label class="payment-option payment-option-credit"><input type="radio" name="payment_method" value="credit" required><span><strong>Crédito de cliente</strong><small>Disponível após 10 compras e 200 pontos · juros de 5%</small></span></label></fieldset>
+                    <?php if (!$paymentMethods): ?><p class="payment-none">Nenhuma forma de pagamento disponível no momento. Fale com o atendimento.</p><?php else: ?><fieldset class="payment-options"><legend class="sr-only">Forma de pagamento</legend><?php foreach ($paymentMethods as $method): ?><label class="payment-option<?= $method['code'] === 'credit' ? ' payment-option-credit' : '' ?>"><input type="radio" name="payment_method" value="<?= h($method['code']) ?>" required><span><strong><?= h($method['label']) ?></strong><small><?= h($method['description']) ?></small></span></label><?php endforeach; ?></fieldset>
+                    <?php foreach ($paymentMethods as $method): if (trim((string)$method['details']) === '') continue; ?><div class="payment-details" data-payment-details="<?= h($method['code']) ?>" hidden><strong>Como pagar com <?= h($method['label']) ?></strong><p><?= h((string)$method['details']) ?></p></div><?php endforeach; ?><?php endif; ?>
                 </section>
                 <section class="checkout-form-section checkout-coupon-section"><div class="checkout-section-heading"><span>04</span><div><h2>Cupom e observações</h2><p>Use um código promocional se tiver.</p></div></div>
                     <div class="checkout-fields"><div class="field field-full coupon-field"><label for="checkout-coupon-code">Cupom de desconto</label><div class="coupon-controls"><input id="checkout-coupon-code" type="text" maxlength="40" placeholder="Digite o seu código"><button id="checkout-apply-coupon" class="small-button" type="button">Aplicar</button><button id="checkout-remove-coupon" class="small-button coupon-remove" type="button" hidden>Remover</button></div><small id="checkout-coupon-feedback" role="status"></small></div><label class="field field-full">Observações <span>(opcional)</span><textarea name="notes" rows="3" maxlength="500" placeholder="Instruções para localizar o endereço"></textarea></label></div>

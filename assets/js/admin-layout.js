@@ -114,3 +114,12 @@
         list.parentNode.insertBefore(bar, list);
     }
 })();
+
+/* Interruptor das formas de pagamento: atualiza o texto e o aspeto do cartão */
+document.querySelectorAll('.payment-admin-card .switch input').forEach((box) => {
+    box.addEventListener('change', () => {
+        const card = box.closest('.payment-admin-card');
+        card.classList.toggle('is-off', !box.checked);
+        card.querySelector('.switch-text').textContent = box.checked ? 'Disponível' : 'Desativada';
+    });
+});
