@@ -67,6 +67,12 @@ function changeOrderStatus(PDO $pdo, int $orderId, string $status): string
             $pdo->prepare("INSERT INTO loyalty_transactions (order_id, phone, points, reason) VALUES (?, ?, -20, 'reversal') ON DUPLICATE KEY UPDATE points = -20")->execute([$orderId, $order['phone']]);
         }
         $pdo->prepare('UPDATE customers SET loyalty_points = (SELECT COALESCE(SUM(points), 0) FROM loyalty_transactions WHERE phone = ?) WHERE phone = ?')->execute([$order['phone'], $order['phone']]);
+        if ($status === 'cancelled' && $order['status'] !== 'cancelled') {
+            // pedido cancelado devolve a utilização do cupom
+            $pdo->prepare('UPDATE coupons c JOIN order_adjustments a ON a.coupon_id = c.id SET c.used_count = GREATEST(c.used_count - 1, 0) WHERE a.order_id = ?')->execute([$orderId]);
+        } elseif ($status !== 'cancelled' && $order['status'] === 'cancelled') {
+            $pdo->prepare('UPDATE coupons c JOIN order_adjustments a ON a.coupon_id = c.id SET c.used_count = c.used_count + 1 WHERE a.order_id = ?')->execute([$orderId]);
+        }
         $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute([$status, $orderId]);
         if ($order['status'] !== $status) {
             $pdo->prepare('INSERT INTO order_status_history (order_id, status, message) VALUES (?, ?, ?)')->execute([$orderId, $status, trackingStatusMessage($status)]);
@@ -147,16 +153,33 @@ function routeIsAssignable(PDO $pdo, int $routeId): bool
     return (bool)$query->fetch();
 }
 
+/** A rota só pode sair/concluir se todos os pedidos (não cancelados) tiverem pagamento aprovado ou dispensado. */
+function assertRouteCanDepart(PDO $pdo, int $routeId): void
+{
+    $q = $pdo->prepare("SELECT o.id FROM delivery_route_orders ro JOIN orders o ON o.id = ro.order_id WHERE ro.route_id = ? AND o.status <> 'cancelled' AND o.payment_status NOT IN ('not_required', 'approved') ORDER BY o.id");
+    $q->execute([$routeId]);
+    $ids = $q->fetchAll(PDO::FETCH_COLUMN);
+    if ($ids) {
+        throw new DomainException('A rota não pode sair: os pedidos #' . implode(', #', $ids) . ' ainda não têm o pagamento aprovado. Retire-os da rota ou aguarde a aprovação.');
+    }
+}
+
 function assignOrderToRoute(PDO $pdo, int $orderId, int $routeId): string
 {
     if ($routeId === 0) {
         $pdo->prepare('DELETE FROM delivery_route_orders WHERE order_id = ?')->execute([$orderId]);
         return 'Pedido removido das rotas.';
     }
-    $check = $pdo->prepare("SELECT id FROM orders WHERE id = ? AND status <> 'cancelled'");
+    $check = $pdo->prepare("SELECT id, payment_status FROM orders WHERE id = ? AND status <> 'cancelled'");
     $check->execute([$orderId]);
-    if (!$check->fetch() || !routeIsAssignable($pdo, $routeId)) {
+    $orderRow = $check->fetch();
+    if (!$orderRow || !routeIsAssignable($pdo, $routeId)) {
         throw new DomainException('Pedido cancelado ou rota indisponível.');
+    }
+    $routeState = $pdo->prepare('SELECT status FROM delivery_routes WHERE id = ?');
+    $routeState->execute([$routeId]);
+    if ($routeState->fetchColumn() === 'in_progress' && !paymentAllowsDelivery((string)$orderRow['payment_status'])) {
+        throw new DomainException('Esta rota já está em andamento e o pedido ainda não tem o pagamento aprovado.');
     }
     $pdo->prepare('INSERT INTO delivery_route_orders (route_id, order_id, stop_order) VALUES (?, ?, (SELECT COALESCE(MAX(stop_order), 0) + 1 FROM (SELECT stop_order FROM delivery_route_orders WHERE route_id = ?) AS route_stops)) ON DUPLICATE KEY UPDATE route_id = VALUES(route_id)')->execute([$routeId, $orderId, $routeId]);
     return 'Pedido atribuído à rota.';

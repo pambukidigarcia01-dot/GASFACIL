@@ -24,6 +24,9 @@ if ($code !== '') {
             $order = findOrderByTrackingCode($pdo, $code);
             if ($order) {
                 $paymentInfo = getPaymentMethod($pdo, (string)$order['payment_method']);
+                if ($paymentInfo) {
+                    $paymentLabels[(string)$order['payment_method']] = (string)$paymentInfo['label'];
+                }
             }
             if (!$order) {
                 $error = 'Não encontramos um pedido com esse código. Confira os 32 caracteres e tente novamente.';

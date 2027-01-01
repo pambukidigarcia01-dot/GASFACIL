@@ -22,7 +22,7 @@
         if (salesElement) salesElement.textContent = `Kz ${new Intl.NumberFormat('pt-AO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(summary.sales_total)}`;
         const creditElement = document.querySelector('[data-admin-stat="credit_outstanding"] strong');
         if (creditElement) creditElement.textContent = `Kz ${new Intl.NumberFormat('pt-AO', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(summary.credit_outstanding)}`;
-        [['pedidos', summary.new_orders], ['estoque', summary.low_stock]].forEach(([tab, value]) => {
+        [['pedidos', Number(summary.new_orders || 0) + Number(summary.proofs_pending || 0)], ['estoque', summary.low_stock]].forEach(([tab, value]) => {
             const navBadge = document.querySelector(`[data-nav-badge="${tab}"]`);
             if (!navBadge) return;
             navBadge.textContent = String(value);

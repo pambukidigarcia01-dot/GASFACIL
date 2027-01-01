@@ -58,7 +58,7 @@ final class OrderService
         $quantities = $this->resolveQuantities($input['items'] ?? null);
         $pdo = $this->repository->connection();
         $chosenMethod = getPaymentMethod($pdo, $paymentMethod);
-        if ($chosenMethod !== null && (int)$chosenMethod['enabled'] !== 1) {
+        if ($chosenMethod === null || (int)$chosenMethod['enabled'] !== 1) {
             throw new DomainException('Esta forma de pagamento não está disponível no momento. Escolha outra.', 422);
         }
         $paymentEnumQuery = $pdo->prepare("SELECT column_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'payment_method'");

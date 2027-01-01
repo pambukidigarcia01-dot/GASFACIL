@@ -96,7 +96,7 @@
     function renderLine(host, points) {
         host.replaceChildren();
         const total = sum(points, 'revenue');
-        if (total === 0) { host.appendChild(htmlEl('p', 'dash-empty', 'Sem vendas confirmadas neste período.')); return; }
+        if (total === 0) { host.appendChild(htmlEl('p', 'dash-empty', 'Sem vendas pagas neste período.')); return; }
         const width = Math.max(320, host.clientWidth || 640);
         const height = width < 480 ? 200 : 250;
         const m = { l: 52, r: 14, t: 12, b: 26 };
@@ -304,14 +304,14 @@
     register('products',
         (host) => {
             const rows = periodData().products.slice(0, 6).map((r) => ({ label: r.name, value: r.units, display: nf0.format(r.units), tip: [`${nf0.format(r.units)} un.`, r.name, kz(r.revenue)] }));
-            renderBars(host, rows, 'Sem vendas confirmadas neste período.');
+            renderBars(host, rows, 'Sem vendas pagas neste período.');
         },
         () => ({ head: ['Produto', 'Unidades', 'Receita'], rows: periodData().products.map((r) => [r.name, nf0.format(r.units), kz(r.revenue)]) }));
 
     register('payments',
         (host) => {
             const rows = periodData().payments.map((r) => ({ label: D.paymentLabels[r.method] || r.method, value: r.revenue, display: kzShort(r.revenue), tip: [kz(r.revenue), D.paymentLabels[r.method] || r.method, `${nf0.format(r.orders)} ${r.orders === 1 ? 'venda' : 'vendas'}`] }));
-            renderBars(host, rows, 'Sem vendas confirmadas neste período.');
+            renderBars(host, rows, 'Sem vendas pagas neste período.');
         },
         () => ({ head: ['Forma de pagamento', 'Vendas', 'Receita'], rows: periodData().payments.map((r) => [D.paymentLabels[r.method] || r.method, nf0.format(r.orders), kz(r.revenue)]) }));
 

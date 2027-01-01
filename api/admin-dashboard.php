@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require_once __DIR__ . '/../includes/admin_auth.php';
+require_once __DIR__ . '/../includes/order_tracking.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -49,11 +50,12 @@ $end = $to->modify('+1 day')->format('Y-m-d 00:00:00');
 
 try {
     $pdo = getConnection();
-    $sales = $pdo->prepare('SELECT DATE(os.realized_at) AS d, COUNT(*) AS orders, COALESCE(SUM(o.total), 0) AS revenue FROM order_sales os JOIN orders o ON o.id = os.order_id WHERE os.reversed_at IS NULL AND os.realized_at >= ? AND os.realized_at < ? GROUP BY DATE(os.realized_at) ORDER BY d');
+    ensureOrderTrackingSchema($pdo);
+    $sales = $pdo->prepare('SELECT DATE(os.realized_at) AS d, COUNT(*) AS orders, COALESCE(SUM(o.total), 0) AS revenue FROM order_sales os JOIN orders o ON o.id = os.order_id WHERE os.reversed_at IS NULL AND o.payment_status IN (\'not_required\', \'approved\') AND os.realized_at >= ? AND os.realized_at < ? GROUP BY DATE(os.realized_at) ORDER BY d');
     $sales->execute([$start, $end]);
-    $products = $pdo->prepare('SELECT DATE(os.realized_at) AS d, oi.product_name AS name, SUM(oi.quantity) AS units, COALESCE(SUM(oi.line_total), 0) AS revenue FROM order_sales os JOIN order_items oi ON oi.order_id = os.order_id WHERE os.reversed_at IS NULL AND os.realized_at >= ? AND os.realized_at < ? GROUP BY DATE(os.realized_at), oi.product_name');
+    $products = $pdo->prepare('SELECT DATE(os.realized_at) AS d, oi.product_name AS name, SUM(oi.quantity) AS units, COALESCE(SUM(oi.line_total), 0) AS revenue FROM order_sales os JOIN orders o ON o.id = os.order_id JOIN order_items oi ON oi.order_id = os.order_id WHERE os.reversed_at IS NULL AND o.payment_status IN (\'not_required\', \'approved\') AND os.realized_at >= ? AND os.realized_at < ? GROUP BY DATE(os.realized_at), oi.product_name');
     $products->execute([$start, $end]);
-    $payments = $pdo->prepare('SELECT DATE(os.realized_at) AS d, o.payment_method AS method, COUNT(*) AS orders, COALESCE(SUM(o.total), 0) AS revenue FROM order_sales os JOIN orders o ON o.id = os.order_id WHERE os.reversed_at IS NULL AND os.realized_at >= ? AND os.realized_at < ? GROUP BY DATE(os.realized_at), o.payment_method');
+    $payments = $pdo->prepare('SELECT DATE(os.realized_at) AS d, o.payment_method AS method, COUNT(*) AS orders, COALESCE(SUM(o.total), 0) AS revenue FROM order_sales os JOIN orders o ON o.id = os.order_id WHERE os.reversed_at IS NULL AND o.payment_status IN (\'not_required\', \'approved\') AND os.realized_at >= ? AND os.realized_at < ? GROUP BY DATE(os.realized_at), o.payment_method');
     $payments->execute([$start, $end]);
 
     echo json_encode([
