@@ -48,7 +48,7 @@ try {
         <section class="checkout-form-panel">
             <form id="dedicated-checkout-form">
                 <section class="checkout-form-section"><div class="checkout-section-heading"><span>01</span><div><h2>Dados do cliente</h2><p>O telefone identifica o seu cadastro e o histórico de compras.</p></div></div>
-                    <div class="checkout-fields"><label class="field field-full">Nome completo<input name="customer_name" type="text" autocomplete="name" maxlength="120" placeholder="Nome do cliente" required></label><label class="field">Número de telefone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="923 000 000" required></label><label class="field">Código postal <span>(opcional)</span><input name="postal_code" type="text" autocomplete="postal-code" maxlength="30" placeholder="Se disponível"></label></div>
+                    <div class="checkout-fields"><label class="field field-full">Nome completo<input name="customer_name" type="text" autocomplete="name" maxlength="120" placeholder="Nome do cliente" required></label><label class="field">Código postal <span>(opcional)</span><input name="postal_code" type="text" autocomplete="postal-code" maxlength="30" placeholder="Se disponível"></label><label class="field">Número de telefone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="923 000 000" required></label></div>
                 </section>
                 <section class="checkout-form-section"><div class="checkout-section-heading"><span>02</span><div><h2>Local de entrega</h2><p>Preencha o endereço onde devemos entregar o gás.</p></div></div>
                     <div class="checkout-fields">
