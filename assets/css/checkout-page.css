@@ -17,3 +17,4 @@
 .proof-upload label span{font-weight:500;color:#5b6b60}
 .proof-upload input[type=file]{width:100%;font:500 13px 'DM Sans',Arial,sans-serif}
 .proof-upload small{display:block;margin-top:8px;font-size:12px;line-height:1.5;color:#5b6b60}
+.checkout-progress[hidden],.checkout-page-heading[hidden]{display:none!important}

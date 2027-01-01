@@ -214,6 +214,7 @@
             sessionStorage.removeItem('gasfacil_checkout_coupon');
             layout.hidden = true;
             actionBar.hidden = true;
+            document.querySelectorAll('.checkout-progress, .checkout-page-heading').forEach((el) => { el.hidden = true; });
             successState.hidden = false;
             document.getElementById('checkout-success-message').textContent = `Pedido #${result.order_id} recebido. Total estimado: ${formatMoney(result.total)}.${proofNote}`;
             document.getElementById('tracking-code-display').textContent = result.tracking_code;
