@@ -18,3 +18,9 @@
 .proof-upload input[type=file]{width:100%;font:500 13px 'DM Sans',Arial,sans-serif}
 .proof-upload small{display:block;margin-top:8px;font-size:12px;line-height:1.5;color:#5b6b60}
 .checkout-progress[hidden],.checkout-page-heading[hidden]{display:none!important}
+
+.tracking-code-row{display:flex;align-items:center;justify-content:center;gap:10px;flex-wrap:wrap;margin:6px 0}
+.tracking-code-row .tracking-code-display{margin:0;overflow-wrap:anywhere}
+.copy-code-button{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfd6cc;background:#fff;color:#17291f;border-radius:999px;padding:8px 14px;font:700 12px 'DM Sans',Arial,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
+.copy-code-button:hover{background:#eef3ec}
+.copy-code-button.is-copied{background:#205a3f;border-color:#205a3f;color:#fff}

@@ -173,6 +173,25 @@
         document.getElementById('checkout-apply-coupon').click();
     }
 
+    const copyButton = document.getElementById('copy-tracking-code');
+    if (copyButton) {
+        copyButton.addEventListener('click', async () => {
+            const text = document.getElementById('tracking-code-display').textContent.trim();
+            const label = copyButton.querySelector('span');
+            let ok = false;
+            try { await navigator.clipboard.writeText(text); ok = true; } catch {
+                const area = document.createElement('textarea');
+                area.value = text; area.style.position = 'fixed'; area.style.opacity = '0';
+                document.body.append(area); area.select();
+                try { ok = document.execCommand('copy'); } catch { ok = false; }
+                area.remove();
+            }
+            copyButton.classList.toggle('is-copied', ok);
+            label.textContent = ok ? 'Copiado!' : 'Copie manualmente';
+            window.setTimeout(() => { copyButton.classList.remove('is-copied'); label.textContent = 'Copiar'; }, 2000);
+        });
+    }
+
     form.addEventListener('submit', async (event) => {
         event.preventDefault();
         if (!cart.length) return;
