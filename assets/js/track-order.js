@@ -52,7 +52,9 @@
             const order = result.order;
             statusElement.textContent = statusLabels[order.status] || 'Estado indisponível';
             statusElement.className = `tracking-status status-${order.status}`;
-            alertElement.textContent = trackingMessage(order.status);
+            const needsProof = order.status === 'confirmed' && ['awaiting_proof', 'rejected'].includes(order.payment_status);
+            if (needsProof && lastStatus !== 'confirmed') { window.location.reload(); return; }
+            alertElement.textContent = needsProof ? 'Pedido confirmado e com estoque disponível! Anexe agora o comprovativo de pagamento: sem ele a entrega não sai.' : trackingMessage(order.status);
             alertElement.classList.toggle('is-on-way', order.status === 'delivering');
             updatedElement.textContent = new Intl.DateTimeFormat('pt-AO', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(order.updated_at));
             updateTimeline(order.history);

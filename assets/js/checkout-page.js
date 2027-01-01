@@ -115,7 +115,6 @@
         const proofBox = document.getElementById('proof-upload');
         if (proofBox) {
             proofBox.hidden = !needsProof;
-            document.getElementById('checkout-proof').required = needsProof;
         }
     }
     paymentRadios.forEach((radio) => radio.addEventListener('change', () => { renderSummary(); showPaymentDetails(); }));
@@ -182,10 +181,7 @@
         setBusy(true);
         const proofInput = document.getElementById('checkout-proof');
         const proofFile = proofInput && !proofInput.closest('[hidden]') ? proofInput.files[0] : null;
-        if (proofInput && !proofInput.closest('[hidden]')) {
-            if (!proofFile) { feedback.classList.add('is-error'); feedback.textContent = 'Anexe o comprovativo de pagamento para continuar.'; proofInput.focus(); setBusy(false); return; }
-            if (proofFile.size > 5 * 1024 * 1024) { feedback.classList.add('is-error'); feedback.textContent = 'O comprovativo deve ter até 5 MB.'; setBusy(false); return; }
-        }
+        if (proofFile && proofFile.size > 5 * 1024 * 1024) { feedback.classList.add('is-error'); feedback.textContent = 'O comprovativo deve ter até 5 MB.'; setBusy(false); return; }
         const payload = Object.fromEntries([...new FormData(form).entries()].filter(([key, value]) => typeof value === 'string'));
         payload.items = cart.map(({ id, quantity }) => ({ id, quantity }));
         payload.coupon_code = coupon ? coupon.code : '';
@@ -212,7 +208,7 @@
                     proofNote = ' Não conseguimos enviar o comprovativo: abra o acompanhamento do pedido e anexe-o lá.';
                 }
             } else if (result.payment_status === 'awaiting_proof') {
-                proofNote = ' Falta anexar o comprovativo de pagamento no acompanhamento do pedido.';
+                proofNote = ' Assim que a equipa confirmar o pedido e o estoque, anexe o comprovativo de pagamento no acompanhamento do pedido: sem ele não há entrega.';
             }
             sessionStorage.removeItem('gasfacil_checkout_items');
             sessionStorage.removeItem('gasfacil_checkout_coupon');

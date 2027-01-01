@@ -37,3 +37,6 @@
 .address-list>div:last-child{border-bottom:0}
 .address-list dt{color:#6c7a70}
 .address-list dd{margin:0;font-weight:700;color:#17291f;text-align:right;overflow-wrap:anywhere}
+
+.proof-panel.is-urgent{border:2px solid #e9692c;box-shadow:0 0 0 4px #e9692c26;animation:proofPulse 2s ease 2}
+@keyframes proofPulse{50%{box-shadow:0 0 0 8px #e9692c40}}
