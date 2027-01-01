@@ -3,6 +3,27 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/payment_proofs.php';
 
+function ensureLoyaltySchema(PDO $pdo): void
+{
+    static $done = false;
+    if ($done) {
+        return;
+    }
+    $col = $pdo->query("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'points_used'");
+    if ((int)$col->fetchColumn() === 0) {
+        $pdo->exec('ALTER TABLE orders ADD COLUMN points_used INT UNSIGNED NOT NULL DEFAULT 0');
+    }
+    $reason = (string)$pdo->query("SELECT column_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'loyalty_transactions' AND column_name = 'reason'")->fetchColumn();
+    if ($reason !== '' && !str_contains($reason, "'redeem'")) {
+        $pdo->exec("ALTER TABLE loyalty_transactions MODIFY reason ENUM('purchase', 'reversal', 'redeem') NOT NULL");
+    }
+    $pts = (string)$pdo->query("SELECT column_type FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'customers' AND column_name = 'loyalty_points'")->fetchColumn();
+    if (str_contains($pts, 'unsigned')) {
+        $pdo->exec('ALTER TABLE customers MODIFY loyalty_points INT NOT NULL DEFAULT 0');
+    }
+    $done = true;
+}
+
 function ensureOrderTrackingSchema(PDO $pdo): void
 {
     $columnCheck = $pdo->prepare("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'tracking_code'");
@@ -19,6 +40,7 @@ function ensureOrderTrackingSchema(PDO $pdo): void
 
     $pdo->exec("UPDATE orders SET tracking_code = LOWER(REPLACE(UUID(), '-', '')) WHERE tracking_code IS NULL OR tracking_code = ''");
     ensurePaymentProofSchema($pdo);
+    ensureLoyaltySchema($pdo);
     foreach (['province', 'municipality', 'commune'] as $locationColumn) {
         $exists = $pdo->prepare("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = ?");
         $exists->execute([$locationColumn]);
@@ -48,7 +70,7 @@ function trackingStatusMessage(string $status): string
 
 function findOrderByTrackingCode(PDO $pdo, string $code): ?array
 {
-    $query = $pdo->prepare('SELECT o.id, o.tracking_code, o.customer_name, o.phone, o.postal_code, o.street, o.street_number, o.complement, o.neighborhood, o.city, o.province, o.municipality, o.commune, o.payment_method, o.payment_status, o.payment_deadline, o.notes, o.subtotal, o.total, o.status, o.created_at, o.updated_at, a.coupon_code, a.discount_amount, a.interest_rate, a.interest_amount FROM orders o LEFT JOIN order_adjustments a ON a.order_id = o.id WHERE o.tracking_code = ? LIMIT 1');
+    $query = $pdo->prepare('SELECT o.id, o.tracking_code, o.customer_name, o.phone, o.postal_code, o.street, o.street_number, o.complement, o.neighborhood, o.city, o.province, o.municipality, o.commune, o.payment_method, o.payment_status, o.payment_deadline, o.points_used, o.notes, o.subtotal, o.total, o.status, o.created_at, o.updated_at, a.coupon_code, a.discount_amount, a.interest_rate, a.interest_amount FROM orders o LEFT JOIN order_adjustments a ON a.order_id = o.id WHERE o.tracking_code = ? LIMIT 1');
     $query->execute([strtolower(trim($code))]);
     $order = $query->fetch();
     if (!$order) {
@@ -59,6 +81,9 @@ function findOrderByTrackingCode(PDO $pdo, string $code): ?array
     $items->execute([(int)$order['id']]);
     $order['items'] = $items->fetchAll();
     $order['proofs'] = getOrderProofs($pdo, (int)$order['id']);
+    $bal = $pdo->prepare('SELECT loyalty_points FROM customers WHERE phone = ?');
+    $bal->execute([$order['phone']]);
+    $order['points_balance'] = (int)($bal->fetchColumn() ?: 0);
 
     $route = $pdo->prepare('SELECT r.route_name, r.route_date, r.status, r.notes, v.plate, v.model, v.driver_name, v.driver_phone FROM delivery_route_orders ro JOIN delivery_routes r ON r.id = ro.route_id JOIN fleet_vehicles v ON v.id = r.vehicle_id WHERE ro.order_id = ? LIMIT 1');
     $route->execute([(int)$order['id']]);

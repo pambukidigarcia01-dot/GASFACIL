@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/order_tracking.php';
 require_once __DIR__ . '/payment_proofs.php';
+require_once __DIR__ . '/store_rules.php';
 
 function changeOrderStatus(PDO $pdo, int $orderId, string $status, ?string $historyMessage = null): string
 {
@@ -13,7 +14,7 @@ function changeOrderStatus(PDO $pdo, int $orderId, string $status, ?string $hist
     }
     $pdo->beginTransaction();
     try {
-        $orderQuery = $pdo->prepare('SELECT id, customer_name, phone, status, payment_status, payment_deadline FROM orders WHERE id = ? FOR UPDATE');
+        $orderQuery = $pdo->prepare('SELECT id, customer_name, phone, status, payment_status, payment_deadline, points_used FROM orders WHERE id = ? FOR UPDATE');
         $orderQuery->execute([$orderId]);
         $order = $orderQuery->fetch();
         if (!$order) {
@@ -53,6 +54,20 @@ function changeOrderStatus(PDO $pdo, int $orderId, string $status, ?string $hist
             $pdo->prepare("INSERT INTO loyalty_transactions (order_id, phone, points, reason) VALUES (?, ?, 0, 'reversal') ON DUPLICATE KEY UPDATE points = 0")->execute([$orderId, $order['phone']]);
         } elseif ($hasPurchasePoints) {
             $pdo->prepare("INSERT INTO loyalty_transactions (order_id, phone, points, reason) VALUES (?, ?, -20, 'reversal') ON DUPLICATE KEY UPDATE points = -20")->execute([$orderId, $order['phone']]);
+        }
+        $pointsUsed = (int)$order['points_used'];
+        if ($pointsUsed > 0) {
+            if ($status === 'cancelled' && $order['status'] !== 'cancelled') {
+                // pedido cancelado devolve os pontos usados
+                $pdo->prepare("UPDATE loyalty_transactions SET points = 0 WHERE order_id = ? AND reason = 'redeem'")->execute([$orderId]);
+            } elseif ($status !== 'cancelled' && $order['status'] === 'cancelled') {
+                $bal = $pdo->prepare('SELECT COALESCE(SUM(points), 0) FROM loyalty_transactions WHERE phone = ?');
+                $bal->execute([$order['phone']]);
+                if ((int)$bal->fetchColumn() < $pointsUsed) {
+                    throw new DomainException('O cliente já não tem pontos suficientes para reabrir este pedido (usou ' . $pointsUsed . ' pontos).');
+                }
+                $pdo->prepare("UPDATE loyalty_transactions SET points = ? WHERE order_id = ? AND reason = 'redeem'")->execute([-$pointsUsed, $orderId]);
+            }
         }
         $pdo->prepare('UPDATE customers SET loyalty_points = (SELECT COALESCE(SUM(points), 0) FROM loyalty_transactions WHERE phone = ?) WHERE phone = ?')->execute([$order['phone'], $order['phone']]);
         if ($status === 'cancelled' && $order['status'] !== 'cancelled') {

@@ -104,6 +104,18 @@ final class OrderService
             }
 
             $this->repository->upsertCustomer($pdo, $customerName, $phone);
+            $balanceQuery = $pdo->prepare('SELECT loyalty_points FROM customers WHERE phone = ? FOR UPDATE');
+            $balanceQuery->execute([$phone]);
+            $balance = (int)$balanceQuery->fetchColumn();
+            $pointsUsed = 0;
+            $pointsDiscount = 0.0;
+            if (!empty($input['use_points'])) {
+                $pointsUsed = redeemablePoints($balance, round($subtotal - $discount, 2));
+                if ($pointsUsed === 0) {
+                    throw new DomainException('Para usar pontos é preciso ter pelo menos ' . POINTS_MIN_REDEEM . ' pontos (cada ' . POINTS_STEP . ' pontos valem ' . number_format(POINTS_STEP_VALUE, 0, ',', ' ') . ' Kz). Desmarque a opção ou continue sem pontos.', 422);
+                }
+                $pointsDiscount = pointsToMoney($pointsUsed);
+            }
             $interestRate = 0.0;
             $interest = 0.0;
             if ($paymentMethod === 'credit') {
@@ -112,10 +124,10 @@ final class OrderService
                     throw new DomainException('Compra a crédito disponível após 10 compras concluídas e 200 pontos. Seu histórico: ' . $eligibility['completed_purchases'] . ' compras e ' . $eligibility['points'] . ' pontos.', 422);
                 }
                 $interestRate = 5.0;
-                $interest = round(($subtotal - $discount) * $interestRate / 100, 2);
+                $interest = round(($subtotal - $discount - $pointsDiscount) * $interestRate / 100, 2);
             }
 
-            $total = round($subtotal - $discount + $interest, 2);
+            $total = round($subtotal - $discount - $pointsDiscount + $interest, 2);
             $trackingCode = bin2hex(random_bytes(16));
             $orderId = $this->repository->insertOrder($pdo, [
                 'tracking_code' => $trackingCode,
@@ -141,6 +153,11 @@ final class OrderService
             foreach ($resolvedItems as $item) {
                 $this->repository->insertItem($pdo, $orderId, $item);
             }
+            if ($pointsUsed > 0) {
+                $pdo->prepare('UPDATE orders SET points_used = ? WHERE id = ?')->execute([$pointsUsed, $orderId]);
+                $pdo->prepare("INSERT INTO loyalty_transactions (order_id, phone, points, reason) VALUES (?, ?, ?, 'redeem')")->execute([$orderId, $phone, -$pointsUsed]);
+                $pdo->prepare('UPDATE customers SET loyalty_points = (SELECT COALESCE(SUM(points), 0) FROM loyalty_transactions WHERE phone = ?) WHERE phone = ?')->execute([$phone, $phone]);
+            }
             $this->repository->insertAdjustment($pdo, $orderId, $coupon, $discount, $interestRate, $interest);
 
             if ($coupon) {
@@ -152,7 +169,7 @@ final class OrderService
             }
 
             $pdo->commit();
-            return ['order_id' => $orderId, 'payment_status' => ($chosenMethod !== null && (int)$chosenMethod['requires_proof'] === 1) ? 'awaiting_proof' : 'not_required', 'tracking_code' => $trackingCode, 'subtotal' => $subtotal, 'discount' => $discount, 'interest' => $interest, 'total' => $total];
+            return ['order_id' => $orderId, 'payment_status' => ($chosenMethod !== null && (int)$chosenMethod['requires_proof'] === 1) ? 'awaiting_proof' : 'not_required', 'tracking_code' => $trackingCode, 'subtotal' => $subtotal, 'discount' => $discount, 'points_used' => $pointsUsed, 'points_discount' => $pointsDiscount, 'interest' => $interest, 'total' => $total];
         } catch (\Throwable $exception) {
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();

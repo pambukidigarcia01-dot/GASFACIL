@@ -56,3 +56,23 @@ function customerCreditEligibility(PDO $pdo, string $phone, bool $lock = false):
         'points' => $points,
     ];
 }
+
+const POINTS_MIN_REDEEM = 200;
+const POINTS_STEP = 10;
+const POINTS_STEP_VALUE = 100.0; // cada 10 pontos valem 100 Kz
+
+function pointsToMoney(int $points): float
+{
+    return round(intdiv($points, POINTS_STEP) * POINTS_STEP_VALUE, 2);
+}
+
+/** Pontos que podem ser usados: saldo >= mínimo, múltiplos de 10, sem ultrapassar o valor a pagar. */
+function redeemablePoints(int $balance, float $payable): int
+{
+    if ($balance < POINTS_MIN_REDEEM || $payable <= 0) {
+        return 0;
+    }
+    $bySteps = intdiv($balance, POINTS_STEP);
+    $byAmount = (int)floor($payable / POINTS_STEP_VALUE);
+    return min($bySteps, $byAmount) * POINTS_STEP;
+}

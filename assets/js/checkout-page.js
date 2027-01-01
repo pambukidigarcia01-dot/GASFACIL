@@ -235,7 +235,7 @@
             actionBar.hidden = true;
             document.querySelectorAll('.checkout-progress, .checkout-page-heading').forEach((el) => { el.hidden = true; });
             successState.hidden = false;
-            document.getElementById('checkout-success-message').textContent = `Pedido #${result.order_id} recebido. Total estimado: ${formatMoney(result.total)}.${proofNote}`;
+            document.getElementById('checkout-success-message').textContent = `Pedido #${result.order_id} recebido. Total estimado: ${formatMoney(result.total)}.${result.points_used ? ` Usou ${result.points_used} pontos (−${formatMoney(result.points_discount)}).` : ''}${proofNote}`;
             document.getElementById('tracking-code-display').textContent = result.tracking_code;
             document.getElementById('tracking-link').href = `track-order.php?code=${encodeURIComponent(result.tracking_code)}`;
             window.scrollTo({ top: 0, behavior: 'smooth' });

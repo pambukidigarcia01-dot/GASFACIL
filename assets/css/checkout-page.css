@@ -24,3 +24,6 @@
 .copy-code-button{display:inline-flex;align-items:center;gap:6px;border:1px solid #cfd6cc;background:#fff;color:#17291f;border-radius:999px;padding:8px 14px;font:700 12px 'DM Sans',Arial,sans-serif;cursor:pointer;transition:background .15s,border-color .15s}
 .copy-code-button:hover{background:#eef3ec}
 .copy-code-button.is-copied{background:#205a3f;border-color:#205a3f;color:#fff}
+.points-field .points-check{display:flex;align-items:center;gap:10px;font-weight:600}
+.points-field .points-check input{width:18px;height:18px}
+.points-field small{display:block;margin-top:4px;color:#5b6b57}
