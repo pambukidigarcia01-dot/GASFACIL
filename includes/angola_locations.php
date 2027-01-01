@@ -49,3 +49,16 @@ function addressRows(array $order): array
     $add('Complemento', $order['complement'] ?? '');
     return $rows;
 }
+
+/** Contacto completo: indicativo (+244) + telefone em 9XX XXX XXX. */
+function contactLabel(array $order): string
+{
+    $digits = preg_replace('/\D+/', '', (string)($order['phone'] ?? '')) ?: '';
+    if (str_starts_with($digits, '244') && strlen($digits) > 9) {
+        $digits = substr($digits, 3);
+    }
+    $phone = strlen($digits) === 9 ? trim(chunk_split($digits, 3, ' ')) : $digits;
+    $code = trim((string)($order['postal_code'] ?? ''));
+    $code = str_starts_with($code, '+') ? $code : '+244';
+    return $code . ' ' . $phone;
+}

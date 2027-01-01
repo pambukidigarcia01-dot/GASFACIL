@@ -198,3 +198,4 @@ body.is-booting::after{content:"Em Processamento...";position:fixed;top:50%;left
 .address-list>div:last-child{border-bottom:0}
 .address-list dt{color:var(--muted-2)}
 .address-list dd{margin:0;font-weight:700;color:var(--ink);text-align:right}
+.address-list dd a{color:var(--green);text-decoration:none}.address-list dd a:hover{text-decoration:underline}
