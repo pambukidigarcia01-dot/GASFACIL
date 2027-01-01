@@ -40,3 +40,9 @@
 
 .proof-panel.is-urgent{border:2px solid #e9692c;box-shadow:0 0 0 4px #e9692c26;animation:proofPulse 2s ease 2}
 @keyframes proofPulse{50%{box-shadow:0 0 0 8px #e9692c40}}
+
+/* Rota e histórico na coluna da direita; a rota fica acima do histórico de atividades */
+.tracking-right{display:grid;gap:15px;align-content:start;order:1}
+.tracking-route-panel .tracking-route{margin:0;padding:0;border:0}
+.tracking-route-panel .tracking-route>strong{display:block;margin:4px 0 8px;font-size:15px}
+@media(min-width:701px){.tracking-grid>.tracking-right{order:2}.tracking-right>.tracking-status-panel{order:0}}
