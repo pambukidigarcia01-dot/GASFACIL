@@ -37,6 +37,9 @@ final class OrderService
         $notes = trim((string)($input['notes'] ?? ''));
         $paymentMethod = (string)$input['payment_method'];
 
+        if ($postalCode !== '' && (!preg_match('/^\+?\d+(-\d+)?$/', $postalCode) || preg_match_all('/\d/', $postalCode) > 5)) {
+            throw new DomainException('O código postal aceita só números (até 5), um + no início ou um hífen.', 422);
+        }
         if (mb_strlen($customerName) < 2 || mb_strlen($customerName) > 120 || !preg_match('/^9\d{8}$/', $phone) || mb_strlen($postalCode) > 30) {
             throw new DomainException('Confira seu nome, celular e código postal.', 422);
         }

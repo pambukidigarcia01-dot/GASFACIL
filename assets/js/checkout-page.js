@@ -85,6 +85,20 @@
     renderSummary();
 
     const phoneInput = form.elements.phone;
+    const postalInput = form.elements.postal_code;
+    postalInput.addEventListener('input', () => {
+        // Só "+" no início, um "-" e números (no máximo 5 dígitos)
+        let out = '';
+        let digits = 0;
+        let hyphen = false;
+        [...postalInput.value].forEach((ch, index) => {
+            if (ch === '+' && index === 0) out += ch;
+            else if (ch === '-' && !hyphen && /\d$/.test(out)) { out += ch; hyphen = true; }
+            else if (/\d/.test(ch) && digits < 5) { out += ch; digits += 1; }
+        });
+        postalInput.value = out;
+    });
+
     phoneInput.addEventListener('input', () => {
         // Só números, começa por 9 e segue a máscara 9XX XXX XXX
         let digits = phoneInput.value.replace(/\D/g, '');
