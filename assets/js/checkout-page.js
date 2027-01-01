@@ -86,10 +86,11 @@
 
     const phoneInput = form.elements.phone;
     phoneInput.addEventListener('input', () => {
-        const digits = phoneInput.value.replace(/\D/g, '').slice(0, 12);
-        const localNumber = digits.startsWith('244') ? digits.slice(3) : digits;
-        const prefix = digits.startsWith('244') ? '+244 ' : '';
-        phoneInput.value = prefix + localNumber.replace(/^(\d{3})(\d{0,3})(\d{0,3})$/, (_, first, second, third) => [first, second, third].filter(Boolean).join(' '));
+        // Só números, começa por 9 e segue a máscara 9XX XXX XXX
+        let digits = phoneInput.value.replace(/\D/g, '');
+        if (digits.startsWith('244') && digits.length > 9) digits = digits.slice(3);
+        digits = digits.replace(/^[^9]+/, '').slice(0, 9);
+        phoneInput.value = digits.replace(/^(\d{1,3})(\d{0,3})(\d{0,3})$/, (_, a, b2, c) => [a, b2, c].filter(Boolean).join(' '));
     });
 
     const paymentRadios = form.elements.payment_method ? Array.from(form.querySelectorAll('input[name="payment_method"]')) : [];
