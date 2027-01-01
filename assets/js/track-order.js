@@ -38,6 +38,26 @@
         });
     }
 
+    // Atualiza rota, resumo, pagamento, comprovativo e endereço sem recarregar a página
+    async function refreshPanels() {
+        try {
+            const response = await fetch(window.location.href, { cache: 'no-store', headers: { Accept: 'text/html' } });
+            if (!response.ok) return;
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            ['tracking-route-slot', 'tracking-aside'].forEach((id) => {
+                const fresh = doc.getElementById(id);
+                const current = document.getElementById(id);
+                if (!fresh || !current || fresh.innerHTML === current.innerHTML) return;
+                // não interrompe quem está a escolher o ficheiro do comprovativo
+                const fileInput = current.querySelector('#proof-file');
+                if (id === 'tracking-aside' && fileInput && (fileInput.files.length || document.activeElement === fileInput)) return;
+                current.innerHTML = fresh.innerHTML;
+            });
+        } catch {
+            /* mantém o que está no ecrã */
+        }
+    }
+
     async function refreshOrder() {
         try {
             const response = await fetch('api/track-order.php', {
@@ -53,7 +73,6 @@
             statusElement.textContent = statusLabels[order.status] || 'Estado indisponível';
             statusElement.className = `tracking-status status-${order.status}`;
             const needsProof = order.status === 'confirmed' && ['awaiting_proof', 'rejected'].includes(order.payment_status);
-            if (needsProof && lastStatus !== 'confirmed') { window.location.reload(); return; }
             alertElement.textContent = needsProof ? 'Pedido confirmado e com estoque disponível! Anexe agora o comprovativo de pagamento: sem ele a entrega não sai.' : trackingMessage(order.status);
             alertElement.classList.toggle('is-on-way', order.status === 'delivering');
             updatedElement.textContent = new Intl.DateTimeFormat('pt-AO', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(order.updated_at));
@@ -62,8 +81,9 @@
                 alertElement.focus();
                 alertElement.classList.add('has-new-update');
             }
-            if (order.payment_status && order.payment_status !== orderView.dataset.paymentStatus) { window.location.reload(); return; }
+            orderView.dataset.paymentStatus = order.payment_status || orderView.dataset.paymentStatus;
             lastStatus = order.status;
+            await refreshPanels();
             orderView.dataset.currentStatus = order.status;
         } catch {
             return;
@@ -91,11 +111,12 @@
         }
     });
 
-    const proofForm = document.getElementById('proof-form');
-    if (proofForm) {
-        const feedback = document.getElementById('proof-feedback');
-        const fileInput = document.getElementById('proof-file');
-        proofForm.addEventListener('submit', async (event) => {
+    document.addEventListener('submit', async (event) => {
+        const proofForm = event.target;
+        if (!(proofForm instanceof HTMLFormElement) || proofForm.id !== 'proof-form') return;
+        {
+            const feedback = document.getElementById('proof-feedback');
+            const fileInput = document.getElementById('proof-file');
             event.preventDefault();
             feedback.textContent = '';
             feedback.classList.remove('is-error');
@@ -120,8 +141,8 @@
                 feedback.classList.add('is-error');
                 button.disabled = false;
             }
-        });
-    }
+        }
+    });
 
     window.setInterval(refreshOrder, 15000);
     document.addEventListener('visibilitychange', () => {

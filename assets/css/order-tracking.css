@@ -46,3 +46,4 @@
 .tracking-route-panel .tracking-route{margin:0;padding:0;border:0}
 .tracking-route-panel .tracking-route>strong{display:block;margin:4px 0 8px;font-size:15px}
 @media(min-width:701px){.tracking-grid>.tracking-right{order:2}.tracking-right>.tracking-status-panel{order:0}}
+#tracking-route-slot:empty{display:none}
