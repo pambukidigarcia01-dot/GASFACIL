@@ -46,7 +46,7 @@ final class OrderService
         if (!isValidAngolaLocation($province, $municipality, $commune)) {
             throw new DomainException('Selecione a província, o município e a comuna da lista.', 422);
         }
-        if (!in_array($paymentMethod, ['paypay', 'bank', 'express', 'cash', 'credit', 'pix', 'card'], true)) {
+        if (!in_array($paymentMethod, ['paypay', 'bank', 'express', 'cash', 'credit'], true)) {
             throw new DomainException('Selecione uma forma de pagamento válida.', 422);
         }
         foreach ([[$street, 180], [$streetNumber, 20], [$complement, 100], [$neighborhood, 100], [$city, 100], [$notes, 500]] as [$value, $maxLength]) {
@@ -66,6 +66,14 @@ final class OrderService
         $paymentEnum = (string)$paymentEnumQuery->fetchColumn();
         if (!str_contains($paymentEnum, "'paypay'")) {
             $pdo->exec("ALTER TABLE orders MODIFY payment_method ENUM('pix', 'cash', 'card', 'credit', 'paypay', 'bank', 'express') NOT NULL");
+            $paymentEnum = "enum('pix','cash','card','credit','paypay','bank','express')";
+        }
+        // formas antigas (pix/cartão): removidas do ENUM quando nenhum pedido antigo as usa
+        if (str_contains($paymentEnum, "'pix'") || str_contains($paymentEnum, "'card'")) {
+            $legacyUsed = (int)$pdo->query("SELECT COUNT(*) FROM orders WHERE payment_method IN ('pix', 'card')")->fetchColumn();
+            if ($legacyUsed === 0) {
+                $pdo->exec("ALTER TABLE orders MODIFY payment_method ENUM('cash', 'credit', 'paypay', 'bank', 'express') NOT NULL");
+            }
         }
         ensureOrderTrackingSchema($pdo);
         $pdo->beginTransaction();

@@ -3,6 +3,7 @@ declare(strict_types=1);
 
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../includes/order_tracking.php';
+require_once __DIR__ . '/../includes/admin_operations.php';
 
 header('Content-Type: application/json; charset=utf-8');
 header('Cache-Control: no-store');
@@ -28,6 +29,7 @@ if (!preg_match('/^[a-f0-9]{32}$/', $code)) {
 try {
     $pdo = getConnection();
     ensureOrderTrackingSchema($pdo);
+    expireUnpaidOrders($pdo);
     $order = findOrderByTrackingCode($pdo, $code);
     if (!$order) {
         trackingResponse(404, ['success' => false, 'message' => 'Não encontramos um pedido com esse código. Confira os caracteres e tente novamente.']);

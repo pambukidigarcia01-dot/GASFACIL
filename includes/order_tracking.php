@@ -48,7 +48,7 @@ function trackingStatusMessage(string $status): string
 
 function findOrderByTrackingCode(PDO $pdo, string $code): ?array
 {
-    $query = $pdo->prepare('SELECT o.id, o.tracking_code, o.customer_name, o.phone, o.postal_code, o.street, o.street_number, o.complement, o.neighborhood, o.city, o.province, o.municipality, o.commune, o.payment_method, o.payment_status, o.notes, o.subtotal, o.total, o.status, o.created_at, o.updated_at, a.coupon_code, a.discount_amount, a.interest_rate, a.interest_amount FROM orders o LEFT JOIN order_adjustments a ON a.order_id = o.id WHERE o.tracking_code = ? LIMIT 1');
+    $query = $pdo->prepare('SELECT o.id, o.tracking_code, o.customer_name, o.phone, o.postal_code, o.street, o.street_number, o.complement, o.neighborhood, o.city, o.province, o.municipality, o.commune, o.payment_method, o.payment_status, o.payment_deadline, o.notes, o.subtotal, o.total, o.status, o.created_at, o.updated_at, a.coupon_code, a.discount_amount, a.interest_rate, a.interest_amount FROM orders o LEFT JOIN order_adjustments a ON a.order_id = o.id WHERE o.tracking_code = ? LIMIT 1');
     $query->execute([strtolower(trim($code))]);
     $order = $query->fetch();
     if (!$order) {

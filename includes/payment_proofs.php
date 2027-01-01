@@ -25,6 +25,67 @@ function proofStorageDir(): string
     return $dir;
 }
 
+const PAYMENT_DEADLINE_HOURS = 24;
+
+function assertOrderStockAvailable(PDO $pdo, int $orderId): void
+{
+    $items = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL');
+    $items->execute([$orderId]);
+    foreach ($items->fetchAll() as $item) {
+        $inv = $pdo->prepare('SELECT quantity FROM product_inventory WHERE product_id = ?');
+        $inv->execute([(int)$item['product_id']]);
+        $qty = $inv->fetchColumn();
+        if ($qty === false || (int)$qty < (int)$item['quantity']) {
+            throw new DomainException('Estoque insuficiente para confirmar este pedido. Ajuste o estoque antes de confirmar.');
+        }
+    }
+}
+
+/** Baixa o estoque e regista a venda (chamar dentro de transação). */
+function realizeOrderSale(PDO $pdo, int $orderId): void
+{
+    $items = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL');
+    $items->execute([$orderId]);
+    foreach ($items->fetchAll() as $item) {
+        $inv = $pdo->prepare('SELECT quantity FROM product_inventory WHERE product_id = ? FOR UPDATE');
+        $inv->execute([(int)$item['product_id']]);
+        $row = $inv->fetch();
+        if (!$row || (int)$row['quantity'] < (int)$item['quantity']) {
+            throw new DomainException('Estoque insuficiente para confirmar este pedido. Ajuste o estoque antes de confirmar.');
+        }
+        $pdo->prepare('UPDATE product_inventory SET quantity = quantity - ? WHERE product_id = ?')->execute([(int)$item['quantity'], (int)$item['product_id']]);
+        $pdo->prepare("INSERT INTO stock_movements (product_id, order_id, quantity_change, reason, note) VALUES (?, ?, ?, 'sale', ?)")->execute([(int)$item['product_id'], $orderId, -(int)$item['quantity'], 'Venda confirmada']);
+    }
+    $pdo->prepare('INSERT INTO order_sales (order_id, realized_at, reversed_at) VALUES (?, CURRENT_TIMESTAMP, NULL) ON DUPLICATE KEY UPDATE realized_at = CURRENT_TIMESTAMP, reversed_at = NULL')->execute([$orderId]);
+}
+
+function reverseOrderSale(PDO $pdo, int $orderId): void
+{
+    $items = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL');
+    $items->execute([$orderId]);
+    foreach ($items->fetchAll() as $item) {
+        $pdo->prepare('UPDATE product_inventory SET quantity = quantity + ? WHERE product_id = ?')->execute([(int)$item['quantity'], (int)$item['product_id']]);
+        $pdo->prepare("INSERT INTO stock_movements (product_id, order_id, quantity_change, reason, note) VALUES (?, ?, ?, 'sale_reversal', ?)")->execute([(int)$item['product_id'], $orderId, (int)$item['quantity'], 'Venda cancelada ou reaberta']);
+    }
+    $pdo->prepare('UPDATE order_sales SET reversed_at = CURRENT_TIMESTAMP WHERE order_id = ?')->execute([$orderId]);
+}
+
+/** Cancela pedidos confirmados cujo prazo de pagamento expirou (sem comprovativo em análise). */
+function expireUnpaidOrders(PDO $pdo): int
+{
+    ensurePaymentProofSchema($pdo);
+    $ids = $pdo->query("SELECT id FROM orders WHERE status = 'confirmed' AND payment_status IN ('awaiting_proof', 'rejected') AND payment_deadline IS NOT NULL AND payment_deadline < NOW()")->fetchAll(PDO::FETCH_COLUMN);
+    $n = 0;
+    foreach ($ids as $id) {
+        try {
+            changeOrderStatus($pdo, (int)$id, 'cancelled', 'Cancelado automaticamente: prazo de pagamento expirado.');
+            $n++;
+        } catch (Throwable $e) {
+        }
+    }
+    return $n;
+}
+
 function ensurePaymentProofSchema(PDO $pdo): void
 {
     static $done = false;
@@ -35,6 +96,11 @@ function ensurePaymentProofSchema(PDO $pdo): void
     $col->execute(['orders', 'payment_status']);
     if ((int)$col->fetchColumn() === 0) {
         $pdo->exec("ALTER TABLE orders ADD COLUMN payment_status ENUM('not_required', 'awaiting_proof', 'under_review', 'approved', 'rejected') NOT NULL DEFAULT 'not_required'");
+    }
+    $dl = $pdo->prepare("SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'payment_deadline'");
+    $dl->execute();
+    if ((int)$dl->fetchColumn() === 0) {
+        $pdo->exec('ALTER TABLE orders ADD COLUMN payment_deadline DATETIME NULL');
     }
     $pdo->exec("CREATE TABLE IF NOT EXISTS payment_proofs (
         id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -175,7 +241,15 @@ function reviewPaymentProof(PDO $pdo, int $proofId, string $decision, string $no
         $newStatus = $decision === 'approve' ? 'approved' : 'rejected';
         $pdo->prepare('UPDATE payment_proofs SET status = ?, review_note = ?, reviewed_at = NOW() WHERE id = ?')->execute([$newStatus, $note === '' ? null : $note, $proofId]);
         if ($decision === 'approve') {
-            $pdo->prepare("UPDATE orders SET payment_status = 'approved' WHERE id = ?")->execute([(int)$proof['order_id']]);
+            $pdo->prepare("UPDATE orders SET payment_status = 'approved', payment_deadline = NULL WHERE id = ?")->execute([(int)$proof['order_id']]);
+            $ord = $pdo->prepare('SELECT status FROM orders WHERE id = ?');
+            $ord->execute([(int)$proof['order_id']]);
+            $sale = $pdo->prepare('SELECT reversed_at FROM order_sales WHERE order_id = ? FOR UPDATE');
+            $sale->execute([(int)$proof['order_id']]);
+            $saleRow = $sale->fetch();
+            if (in_array($ord->fetchColumn(), ['confirmed', 'delivering', 'completed'], true) && (!$saleRow || $saleRow['reversed_at'] !== null)) {
+                realizeOrderSale($pdo, (int)$proof['order_id']);
+            }
         } else {
             $pending = $pdo->prepare("SELECT COUNT(*) FROM payment_proofs WHERE order_id = ? AND status = 'pending'");
             $pending->execute([(int)$proof['order_id']]);

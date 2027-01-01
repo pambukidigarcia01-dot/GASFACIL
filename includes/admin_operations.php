@@ -4,15 +4,16 @@ declare(strict_types=1);
 require_once __DIR__ . '/order_tracking.php';
 require_once __DIR__ . '/payment_proofs.php';
 
-function changeOrderStatus(PDO $pdo, int $orderId, string $status): string
+function changeOrderStatus(PDO $pdo, int $orderId, string $status, ?string $historyMessage = null): string
 {
+    ensurePaymentProofSchema($pdo);
     $validStatuses = ['new', 'confirmed', 'delivering', 'completed', 'cancelled'];
     if (!in_array($status, $validStatuses, true)) {
         throw new DomainException('Estado do pedido inválido.');
     }
     $pdo->beginTransaction();
     try {
-        $orderQuery = $pdo->prepare('SELECT id, customer_name, phone, status, payment_status FROM orders WHERE id = ? FOR UPDATE');
+        $orderQuery = $pdo->prepare('SELECT id, customer_name, phone, status, payment_status, payment_deadline FROM orders WHERE id = ? FOR UPDATE');
         $orderQuery->execute([$orderId]);
         $order = $orderQuery->fetch();
         if (!$order) {
@@ -27,32 +28,19 @@ function changeOrderStatus(PDO $pdo, int $orderId, string $status): string
         $saleQuery->execute([$orderId]);
         $sale = $saleQuery->fetch();
         $saleActive = $sale && $sale['reversed_at'] === null;
-        $requiresSale = in_array($status, ['confirmed', 'delivering', 'completed'], true);
+        $paymentCleared = paymentAllowsDelivery((string)$order['payment_status']);
+        $requiresSale = in_array($status, ['confirmed', 'delivering', 'completed'], true) && $paymentCleared;
+        $awaitingPayment = $status === 'confirmed' && !$paymentCleared;
 
         if ($requiresSale && !$saleActive) {
-            $itemsQuery = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL');
-            $itemsQuery->execute([$orderId]);
-            $items = $itemsQuery->fetchAll();
-            foreach ($items as $item) {
-                $inventoryQuery = $pdo->prepare('SELECT quantity FROM product_inventory WHERE product_id = ? FOR UPDATE');
-                $inventoryQuery->execute([(int)$item['product_id']]);
-                $inventory = $inventoryQuery->fetch();
-                if (!$inventory || (int)$inventory['quantity'] < (int)$item['quantity']) {
-                    throw new DomainException('Estoque insuficiente para confirmar este pedido. Ajuste o estoque antes de confirmar.');
-                }
-                $pdo->prepare('UPDATE product_inventory SET quantity = quantity - ? WHERE product_id = ?')->execute([(int)$item['quantity'], (int)$item['product_id']]);
-                $pdo->prepare("INSERT INTO stock_movements (product_id, order_id, quantity_change, reason, note) VALUES (?, ?, ?, 'sale', ?)")->execute([(int)$item['product_id'], $orderId, -(int)$item['quantity'], 'Venda confirmada']);
-            }
-            $pdo->prepare('INSERT INTO order_sales (order_id, realized_at, reversed_at) VALUES (?, CURRENT_TIMESTAMP, NULL) ON DUPLICATE KEY UPDATE realized_at = CURRENT_TIMESTAMP, reversed_at = NULL')->execute([$orderId]);
+            realizeOrderSale($pdo, $orderId);
             $saleActive = true;
-        } elseif (!$requiresSale && $saleActive) {
-            $itemsQuery = $pdo->prepare('SELECT product_id, quantity FROM order_items WHERE order_id = ? AND product_id IS NOT NULL');
-            $itemsQuery->execute([$orderId]);
-            foreach ($itemsQuery->fetchAll() as $item) {
-                $pdo->prepare('UPDATE product_inventory SET quantity = quantity + ? WHERE product_id = ?')->execute([(int)$item['quantity'], (int)$item['product_id']]);
-                $pdo->prepare("INSERT INTO stock_movements (product_id, order_id, quantity_change, reason, note) VALUES (?, ?, ?, 'sale_reversal', ?)")->execute([(int)$item['product_id'], $orderId, (int)$item['quantity'], 'Venda cancelada ou reaberta']);
-            }
-            $pdo->prepare('UPDATE order_sales SET reversed_at = CURRENT_TIMESTAMP WHERE order_id = ?')->execute([$orderId]);
+        } elseif ($awaitingPayment) {
+            // estoque só é reservado depois do pagamento aprovado: aqui só se verifica a disponibilidade
+            assertOrderStockAvailable($pdo, $orderId);
+        }
+        if (!$requiresSale && $saleActive) {
+            reverseOrderSale($pdo, $orderId);
             $saleActive = false;
         }
 
@@ -74,10 +62,20 @@ function changeOrderStatus(PDO $pdo, int $orderId, string $status): string
             $pdo->prepare('UPDATE coupons c JOIN order_adjustments a ON a.coupon_id = c.id SET c.used_count = c.used_count + 1 WHERE a.order_id = ?')->execute([$orderId]);
         }
         $pdo->prepare('UPDATE orders SET status = ? WHERE id = ?')->execute([$status, $orderId]);
+        if ($awaitingPayment) {
+            if ($order['status'] !== 'confirmed' || $order['payment_deadline'] === null) {
+                $pdo->prepare('UPDATE orders SET payment_deadline = DATE_ADD(NOW(), INTERVAL ' . PAYMENT_DEADLINE_HOURS . ' HOUR) WHERE id = ?')->execute([$orderId]);
+            }
+        } else {
+            $pdo->prepare('UPDATE orders SET payment_deadline = NULL WHERE id = ?')->execute([$orderId]);
+        }
         if ($order['status'] !== $status) {
-            $pdo->prepare('INSERT INTO order_status_history (order_id, status, message) VALUES (?, ?, ?)')->execute([$orderId, $status, trackingStatusMessage($status)]);
+            $pdo->prepare('INSERT INTO order_status_history (order_id, status, message) VALUES (?, ?, ?)')->execute([$orderId, $status, $historyMessage ?? trackingStatusMessage($status)]);
         }
         $pdo->commit();
+        if ($awaitingPayment) {
+            return 'Pedido confirmado. O estoque será reservado quando o pagamento for aprovado (prazo: ' . PAYMENT_DEADLINE_HOURS . ' horas).';
+        }
         return $saleActive ? 'Venda confirmada e estoque atualizado.' : 'Estado do pedido atualizado.';
     } catch (Throwable $exception) {
         if ($pdo->inTransaction()) {

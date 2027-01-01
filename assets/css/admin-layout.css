@@ -199,3 +199,5 @@ body.is-booting::after{content:"Em Processamento...";position:fixed;top:50%;left
 .address-list dt{color:var(--muted-2)}
 .address-list dd{margin:0;font-weight:700;color:var(--ink);text-align:right}
 .address-list dd a{color:var(--green);text-decoration:none}.address-list dd a:hover{text-decoration:underline}
+.payment-deadline{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:#fff8e6;border:1px solid #f0d58a;font-size:.85rem;color:#6b4e00}
+.payment-deadline.is-expired{background:#fff1ee;border-color:#e2b0a0;color:#8a2a16}

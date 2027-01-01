@@ -84,12 +84,13 @@ configs:
           complement VARCHAR(100) NULL,
           neighborhood VARCHAR(100) NOT NULL,
           city VARCHAR(100) NOT NULL,
-          payment_method ENUM('pix', 'cash', 'card', 'credit', 'paypay', 'bank', 'express') NOT NULL,
+          payment_method ENUM('cash', 'credit', 'paypay', 'bank', 'express') NOT NULL,
           notes VARCHAR(500) NULL,
           subtotal DECIMAL(10, 2) NOT NULL,
           total DECIMAL(10, 2) NOT NULL,
           status ENUM('new', 'confirmed', 'delivering', 'completed', 'cancelled') NOT NULL DEFAULT 'new',
           payment_status ENUM('not_required', 'awaiting_proof', 'under_review', 'approved', 'rejected') NOT NULL DEFAULT 'not_required',
+          payment_deadline DATETIME NULL,
           created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
           updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
           PRIMARY KEY (id),
@@ -99,7 +100,7 @@ configs:
       ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
       ALTER TABLE orders MODIFY phone VARCHAR(20) NOT NULL, MODIFY postal_code VARCHAR(30) NOT NULL DEFAULT '';
-      ALTER TABLE orders MODIFY payment_method ENUM('pix', 'cash', 'card', 'credit', 'paypay', 'bank', 'express') NOT NULL;
+      ALTER TABLE orders MODIFY payment_method ENUM('cash', 'credit', 'paypay', 'bank', 'express') NOT NULL;
       SET @add_order_tracking_code = IF((SELECT COUNT(*) FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = 'orders' AND column_name = 'tracking_code') = 0, 'ALTER TABLE orders ADD COLUMN tracking_code CHAR(32) NULL AFTER id', 'SELECT 1');
       PREPARE add_order_tracking_code_stmt FROM @add_order_tracking_code;
       EXECUTE add_order_tracking_code_stmt;

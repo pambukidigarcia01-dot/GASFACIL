@@ -44,6 +44,8 @@
             const response = await fetch(window.location.href, { cache: 'no-store', headers: { Accept: 'text/html' } });
             if (!response.ok) return;
             const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const freshAlert = doc.getElementById('tracking-alert');
+            if (freshAlert && freshAlert.textContent !== alertElement.textContent) alertElement.textContent = freshAlert.textContent;
             ['tracking-route-slot', 'tracking-aside'].forEach((id) => {
                 const fresh = doc.getElementById(id);
                 const current = document.getElementById(id);
@@ -73,7 +75,7 @@
             statusElement.textContent = statusLabels[order.status] || 'Estado indisponível';
             statusElement.className = `tracking-status status-${order.status}`;
             const needsProof = order.status === 'confirmed' && ['awaiting_proof', 'rejected'].includes(order.payment_status);
-            alertElement.textContent = needsProof ? 'Pedido confirmado e com estoque disponível! Anexe agora o comprovativo de pagamento: sem ele a entrega não sai.' : trackingMessage(order.status);
+            if (!needsProof) alertElement.textContent = trackingMessage(order.status);
             alertElement.classList.toggle('is-on-way', order.status === 'delivering');
             updatedElement.textContent = new Intl.DateTimeFormat('pt-AO', { dateStyle: 'short', timeStyle: 'short' }).format(new Date(order.updated_at));
             updateTimeline(order.history);
