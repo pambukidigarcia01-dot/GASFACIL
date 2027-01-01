@@ -48,7 +48,7 @@ try {
         <section class="checkout-form-panel">
             <form id="dedicated-checkout-form">
                 <section class="checkout-form-section"><div class="checkout-section-heading"><span>01</span><div><h2>Dados do cliente</h2><p>O telefone identifica o seu cadastro e o histórico de compras.</p></div></div>
-                    <div class="checkout-fields"><label class="field field-full">Nome completo<input name="customer_name" type="text" autocomplete="name" maxlength="120" placeholder="Nome do cliente" required></label><label class="field">Código postal <span>(opcional)</span><input name="postal_code" type="text" autocomplete="postal-code" maxlength="30" placeholder="Se disponível"></label><label class="field">Número de telefone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" placeholder="923 000 000" required></label></div>
+                    <div class="checkout-fields"><label class="field field-full">Nome completo<input name="customer_name" type="text" autocomplete="name" maxlength="120" placeholder="Nome do cliente" required></label><label class="field">Código postal <span>(opcional)</span><input name="postal_code" type="text" autocomplete="postal-code" maxlength="30" placeholder="Se disponível"></label><label class="field">Número de telefone<input name="phone" type="tel" autocomplete="tel" inputmode="tel" maxlength="20" value="+244 " pattern="(\+244\s?)?9\d{2}\s?\d{3}\s?\d{3}" title="Número angolano: 9XX XXX XXX" placeholder="+244 923 000 000" required></label></div>
                 </section>
                 <section class="checkout-form-section"><div class="checkout-section-heading"><span>02</span><div><h2>Local de entrega</h2><p>Preencha o endereço onde devemos entregar o gás.</p></div></div>
                     <div class="checkout-fields">
@@ -57,7 +57,7 @@ try {
                         <div class="field ss-field" data-ss="commune"><label for="ss-commune">Comuna</label><div class="ss"><input id="ss-commune" class="ss-input" type="text" autocomplete="off" placeholder="Primeiro escolha o município" role="combobox" aria-expanded="false" aria-controls="ss-commune-list" required disabled><input type="hidden" name="commune"><ul translate="no" class="ss-list" id="ss-commune-list" role="listbox" hidden></ul></div></div>
                         <label class="field">Bairro<input name="neighborhood" type="text" autocomplete="address-level3" maxlength="100" placeholder="Bairro" required></label>
                         <label class="field">Rua <span>(opcional)</span><input name="street" type="text" autocomplete="street-address" maxlength="180" placeholder="Ex.: Rua da Missão"></label>
-                        <label class="field">Nº da casa <span>(opcional)</span><input name="street_number" type="text" maxlength="20" placeholder="Nº"></label>
+                        <label class="field">Nº da casa <span>(opcional)</span><input name="street_number" type="text" maxlength="20" value="S/N" placeholder="S/N"></label>
                     </div>
                     <script type="application/json" id="angola-data"><?= json_encode(['provinces' => angolaLocations()], JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
                 </section>
