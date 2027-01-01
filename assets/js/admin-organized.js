@@ -21,16 +21,17 @@
         });
     }
 
-    document.querySelectorAll('[data-copy-tracking]').forEach((button) => {
-        button.addEventListener('click', async () => {
-            const code = button.dataset.copyTracking;
-            try {
-                await navigator.clipboard.writeText(code);
-                button.textContent = 'Copiado';
-                window.setTimeout(() => { button.textContent = 'Copiar'; }, 1800);
-            } catch {
-                button.textContent = code;
-            }
-        });
+    // delegação: continua a funcionar depois de a lista de pedidos ser atualizada
+    document.addEventListener('click', async (event) => {
+        const button = event.target.closest('[data-copy-tracking]');
+        if (!button) return;
+        const code = button.dataset.copyTracking;
+        try {
+            await navigator.clipboard.writeText(code);
+            button.textContent = 'Copiado';
+            window.setTimeout(() => { button.textContent = 'Copiar'; }, 1800);
+        } catch {
+            button.textContent = code;
+        }
     });
 })();

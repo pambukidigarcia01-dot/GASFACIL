@@ -52,20 +52,20 @@
     history.replaceState({ tab: valid.has(initial) ? initial : (document.querySelector('.sidebar-link.is-active')?.dataset.tabLink || 'dashboard') }, '');
 
     // Mantém a aba ao enviar qualquer formulário
-    document.querySelectorAll('form[method="post"]').forEach((form) => {
-        form.addEventListener('submit', () => {
-            const panel = form.closest('[data-tab]');
-            if (!panel) return;
-            let input = form.querySelector('input[name="tab"]');
-            if (!input) {
-                input = document.createElement('input');
-                input.type = 'hidden';
-                input.name = 'tab';
-                form.appendChild(input);
-            }
-            input.value = panel.dataset.tab;
-        });
-    });
+    document.addEventListener('submit', (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || form.method.toLowerCase() !== 'post') return;
+        const panel = form.closest('[data-tab]');
+        if (!panel) return;
+        let input = form.querySelector('input[name="tab"]');
+        if (!input) {
+            input = document.createElement('input');
+            input.type = 'hidden';
+            input.name = 'tab';
+            form.appendChild(input);
+        }
+        input.value = panel.dataset.tab;
+    }, true);
 
     // Menu lateral no celular
     if (toggle && sidebar) {
@@ -79,15 +79,19 @@
         document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeSidebar(); });
     }
 
-    // Filtros de pedidos por estado
-    const list = document.querySelector('.orders-list');
-    const cards = list ? Array.from(list.querySelectorAll('.order-card[data-status]')) : [];
-    const dataEl = document.getElementById('dash-data');
-    if (list && cards.length && dataEl) {
+    // Filtros de pedidos por estado (reconstruídos quando a lista é atualizada automaticamente)
+    let activeFilter = 'all';
+    function buildOrderFilters() {
+        const oldBar = document.querySelector('.order-filters');
+        const list = document.querySelector('.orders-list');
+        const dataEl = document.getElementById('dash-data');
+        if (!list || !dataEl) { if (oldBar) oldBar.remove(); return; }
+        const cards = Array.from(list.querySelectorAll('.order-card[data-status]'));
         let labels = {};
         try { labels = JSON.parse(dataEl.textContent).statusLabels || {}; } catch { labels = {}; }
         const counts = {};
         cards.forEach((card) => { counts[card.dataset.status] = (counts[card.dataset.status] || 0) + 1; });
+        if (activeFilter !== 'all' && !counts[activeFilter]) activeFilter = 'all';
         const bar = document.createElement('div');
         bar.className = 'order-filters';
         bar.setAttribute('role', 'group');
@@ -100,19 +104,25 @@
             const badge = document.createElement('b');
             badge.textContent = String(count);
             button.append(badge);
+            button.classList.toggle('is-active', key === activeFilter);
             return button;
         };
         bar.append(make('all', 'Todos', cards.length));
         Object.keys(labels).forEach((key) => { if (counts[key]) bar.append(make(key, labels[key], counts[key])); });
-        bar.querySelector('button').classList.add('is-active');
+        const apply = () => cards.forEach((card) => card.classList.toggle('is-filtered-out', activeFilter !== 'all' && card.dataset.status !== activeFilter));
         bar.addEventListener('click', (event) => {
             const button = event.target.closest('button[data-filter]');
             if (!button) return;
+            activeFilter = button.dataset.filter;
             bar.querySelectorAll('button').forEach((b) => b.classList.toggle('is-active', b === button));
-            cards.forEach((card) => card.classList.toggle('is-filtered-out', button.dataset.filter !== 'all' && card.dataset.status !== button.dataset.filter));
+            apply();
         });
+        apply();
+        if (oldBar) oldBar.remove();
         list.parentNode.insertBefore(bar, list);
     }
+    buildOrderFilters();
+    document.addEventListener('orders:updated', buildOrderFilters);
 })();
 
 /* Interruptor das formas de pagamento: atualiza o texto e o aspeto do cartão */

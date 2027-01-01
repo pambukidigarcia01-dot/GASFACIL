@@ -6,6 +6,42 @@
     if (!badge || !countLabel) return;
 
     let knownCount = Number(badge.dataset.count || 0);
+    let ordersVersion = null;
+    let ordersStale = false;
+    let lastInteraction = 0;
+
+    // Lista de pedidos: só é atualizada quando o servidor indica que algo mudou e o operador não está a editar
+    const ordersPanel = () => document.getElementById('pedidos');
+    ['input', 'change', 'keydown', 'focusin'].forEach((type) => {
+        document.addEventListener(type, (event) => {
+            const panel = ordersPanel();
+            if (panel && event.target instanceof Node && panel.contains(event.target) && event.target.closest('input, select, textarea')) lastInteraction = Date.now();
+        }, true);
+    });
+
+    async function refreshOrdersList() {
+        const panel = ordersPanel();
+        if (!panel) return;
+        if (!panel.classList.contains('is-active')) { ordersStale = true; return; }
+        const active = document.activeElement;
+        if ((active && panel.contains(active) && active.matches('input, select, textarea')) || Date.now() - lastInteraction < 60000) { ordersStale = true; return; }
+        try {
+            const response = await fetch(window.location.pathname + window.location.search, { cache: 'no-store', headers: { Accept: 'text/html' } });
+            if (!response.ok) return;
+            const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+            const fresh = doc.getElementById('pedidos');
+            if (!fresh) return;
+            if (fresh.innerHTML !== panel.innerHTML) {
+                const y = window.scrollY;
+                panel.innerHTML = fresh.innerHTML;
+                document.dispatchEvent(new CustomEvent('orders:updated'));
+                window.scrollTo(0, y);
+            }
+            ordersStale = false;
+        } catch {
+            ordersStale = true;
+        }
+    }
 
     function updateSummary(summary) {
         if (!summary) return;
@@ -73,6 +109,11 @@
             knownCount = count;
             updateSummary(result.summary || null);
             updateStock(result.stock || []);
+            if (result.orders_version) {
+                const changed = ordersVersion !== null && result.orders_version !== ordersVersion;
+                ordersVersion = result.orders_version;
+                if (changed || ordersStale) await refreshOrdersList();
+            }
         } catch {
             return;
         } finally {
@@ -83,7 +124,10 @@
     }
 
     refreshNotifications();
-    window.setInterval(refreshNotifications, 15000);
+    window.setInterval(() => { if (!document.hidden) refreshNotifications(); }, 15000);
+    document.addEventListener('click', (event) => {
+        if (event.target.closest('[data-tab-link]')) window.setTimeout(() => { if (ordersStale) refreshOrdersList(); }, 150);
+    });
     document.addEventListener('visibilitychange', () => {
         if (!document.hidden) refreshNotifications();
     });
