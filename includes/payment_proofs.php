@@ -104,6 +104,9 @@ function storePaymentProof(PDO $pdo, string $trackingCode, array $file): int
     if ($row['payment_status'] === 'approved') {
         throw new DomainException('O pagamento deste pedido já foi aprovado.');
     }
+    if ($row['payment_status'] === 'under_review') {
+        throw new DomainException('O seu comprovativo já foi enviado e está em análise. Aguarde a resposta da equipa.');
+    }
     $orderId = (int)$row['id'];
 
     $error = (int)($file['error'] ?? UPLOAD_ERR_NO_FILE);
